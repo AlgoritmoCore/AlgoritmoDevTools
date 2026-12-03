@@ -570,6 +570,10 @@ public partial class BarraPagina : IDisposable
         }
     }
 
+    /// <summary>Por qué Reiniciar y Subir están apagados: los dos dependen de que tye corra con watch.</summary>
+    private const string SinWatch =
+        "Tye se levantó sin --watch (casilla del Selector): no se puede reiniciar ni subir un servicio. Para tomar cambios, frená y volvé a levantar.";
+
     /// <summary>
     /// Pide el reinicio y deja el estado a la vista: el pedido vuelve en milisegundos pero los
     /// servicios tardan cerca de un minuto en caerse y volver, y sin esto la barra se queda igual

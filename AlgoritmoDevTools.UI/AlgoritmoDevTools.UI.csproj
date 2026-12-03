@@ -22,6 +22,7 @@
     <ProjectReference Include="..\AlgoritmoDevTools.Tools.MarkdownConverter\AlgoritmoDevTools.Tools.MarkdownConverter.csproj" />
     <ProjectReference Include="..\AlgoritmoDevTools.Tools.ModelDriftChecker\AlgoritmoDevTools.Tools.ModelDriftChecker.csproj" />
     <ProjectReference Include="..\AlgoritmoDevTools.Tools.Perfiles\AlgoritmoDevTools.Tools.Perfiles.csproj" />
+    <ProjectReference Include="..\AlgoritmoDevTools.Tools.PruebasUI\AlgoritmoDevTools.Tools.PruebasUI.csproj" />
     <ProjectReference Include="..\AlgoritmoDevTools.Tools.TyeServiceSelector\AlgoritmoDevTools.Tools.TyeServiceSelector.csproj" />
     <ProjectReference Include="..\AlgoritmoDevTools.Integrations.SoftCerealCore\AlgoritmoDevTools.Integrations.SoftCerealCore.csproj" />
   </ItemGroup>

@@ -65,6 +65,12 @@ public sealed class ConfiguracionDevTools
     /// </summary>
     public bool? LevantarSinCompilar { get; set; }
 
+    /// <summary>
+    /// Si el Selector levanta sin <c>--watch</c>: los servicios no se reinician al cambiar el código ni al cambiar de rama.
+    /// Vacío o false levanta con watch (el valor por defecto); true lo saca.
+    /// </summary>
+    public bool? LevantarSinWatch { get; set; }
+
     /// <summary>Último escenario o grupo elegido en el Selector: se propone al volver a abrirlo.</summary>
     public string? UltimoEscenario { get; set; }
 

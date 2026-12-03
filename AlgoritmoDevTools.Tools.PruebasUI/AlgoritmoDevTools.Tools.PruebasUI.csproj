@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AlgoritmoDevTools.Tools.PruebasUI</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AlgoritmoDevTools.Core\AlgoritmoDevTools.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lee el texto del PDF que algunas pantallas descargan al cerrar el alta (acción ControlarDescargas, BUG#200580). -->
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+    <!-- Muestra en la pantalla la descripción completa de un caso (<caso>.md) y el COBERTURA.md de la carpeta. -->
+    <PackageReference Include="Markdig" Version="0.40.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Los scripts que se inyectan en la página viajan dentro del ensamblado: DevTools se publica como un solo archivo. -->
+    <EmbeddedResource Include="Motor\motor.js" LogicalName="PruebasUI.motor.js" />
+    <EmbeddedResource Include="Grabador\grabador.js" LogicalName="PruebasUI.grabador.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lo que se crea en <repos>\.pruebas-ui si falta, y la skill /caso-prueba que se instala en <repos>\.claude\skills. -->
+    <EmbeddedResource Include="Plantilla\pruebas.json" LogicalName="PruebasUI.Plantilla.pruebas.json" />
+    <EmbeddedResource Include="Plantilla\README.md" LogicalName="PruebasUI.Plantilla.README.md" />
+    <EmbeddedResource Include="Plantilla\Defectos\README.md" LogicalName="PruebasUI.Plantilla.Defectos.README.md" />
+    <EmbeddedResource Include="Plantilla\esquemas\camino.schema.json" LogicalName="PruebasUI.Plantilla.esquemas.camino.schema.json" />
+    <EmbeddedResource Include="Plantilla\esquemas\caso.schema.json" LogicalName="PruebasUI.Plantilla.esquemas.caso.schema.json" />
+    <EmbeddedResource Include="Plantilla\esquemas\selector.schema.json" LogicalName="PruebasUI.Plantilla.esquemas.selector.schema.json" />
+    <EmbeddedResource Include="Plantilla\.vscode\settings.json" LogicalName="PruebasUI.Plantilla.vscode.settings.json" />
+    <EmbeddedResource Include="Plantilla\caso-prueba\SKILL.md" LogicalName="PruebasUI.Plantilla.caso-prueba.SKILL.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AlgoritmoDevTools.Tools.PruebasUI.Test" />
+  </ItemGroup>
+
+</Project>

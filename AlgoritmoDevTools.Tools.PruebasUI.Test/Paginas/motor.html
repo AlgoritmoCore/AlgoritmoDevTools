@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Página fija del motor</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; }
+    #mueve { position: relative; animation: ir 0.4s linear infinite alternate; }
+    @keyframes ir { from { left: 0 } to { left: 200px } }
+    .oculto { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Alta de comprobante</h1>
+  <button id="aceptar">Aceptar</button>
+  <button>Aceptar y seguir</button>
+  <button>Cancelar</button>
+  <button disabled>Grabar</button>
+  <label for="cuenta">Cuenta</label><input id="cuenta" value="viejo">
+  <div class="e-float-input"><input id="fecha"><label class="e-float-text">Fecha</label></div>
+  <input id="solo" readonly aria-label="Solo lectura">
+  <div inert><button>Inerte</button></div>
+  <button class="oculto">Oculto</button>
+  <div id="mueve"><button>Movil</button></div>
+  <table><tr><td>Cipermetrina</td><td><button>Editar</button></td></tr><tr><td>Glifosato</td><td><button>Editar</button></td></tr></table>
+  <span id="nodo" role="treeitem">Urea granel</span>
+  <div id="salida"></div>
+  <button id="tapado">Tapado</button>
+  <script>
+    const salida = document.getElementById('salida');
+    document.addEventListener('click', e => { if (e.target.tagName === 'BUTTON') salida.textContent = `clic:${e.target.textContent}:${e.isTrusted}`; });
+    document.getElementById('nodo').addEventListener('dblclick', e => salida.dataset.doble = `doble:${e.target.textContent}:${e.isTrusted}`);
+    document.getElementById('cuenta').addEventListener('keyup', e => salida.dataset.teclas = (salida.dataset.teclas || '') + e.key);
+    setTimeout(() => { const b = document.createElement('button'); b.textContent = 'Tardio'; document.body.appendChild(b); }, 1500);
+    // El overlay tapa sólo el botón "Tapado".
+    const t = document.getElementById('tapado').getBoundingClientRect();
+    const tapa = document.createElement('div');
+    tapa.style.cssText = `position:absolute;left:${t.left + scrollX - 2}px;top:${t.top + scrollY - 2}px;width:${t.width + 4}px;height:${t.height + 4}px;background:rgba(0,0,0,.3)`;
+    document.body.appendChild(tapa);
+  </script>
+</body>
+</html>

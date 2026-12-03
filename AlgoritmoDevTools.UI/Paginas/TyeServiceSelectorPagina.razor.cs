@@ -473,7 +473,7 @@ public partial class TyeServiceSelectorPagina : IDisposable
         }
 
         _ocupado = true;
-        Informar(SinCompilar ? "Guardando la selección en el perfil y arrancando dev.ps1 run --no-build..." : "Guardando la selección en el perfil y arrancando dev.ps1 run...", "estado-neutro");
+        Informar($"Guardando la selección en el perfil y arrancando {ComandoDeArranque}...", "estado-neutro");
         StateHasChanged();
 
         // La barra sale con el clic, antes de generar nada: es lo único que el usuario tiene para
@@ -545,6 +545,20 @@ public partial class TyeServiceSelectorPagina : IDisposable
         configuracion.LevantarSinCompilar = e.Value is true ? null : false;
         configuracion.Guardar();
     }
+
+    /// <summary>Levantar sin --watch. Destildado por defecto; se recuerda entre sesiones.</summary>
+    private static bool SinWatch => ConfiguracionDevTools.Compartida.LevantarSinWatch == true;
+
+    private static void CambiarSinWatch(ChangeEventArgs e)
+    {
+        var configuracion = ConfiguracionDevTools.Compartida;
+        configuracion.LevantarSinWatch = e.Value is true ? true : null;
+        configuracion.Guardar();
+    }
+
+    /// <summary>La línea que se va a correr, para el mensaje de arranque.</summary>
+    private static string ComandoDeArranque =>
+        "dev.ps1 run" + (SinCompilar ? " --no-build" : string.Empty) + (LanzadorDeTye.ConWatch ? " --watch" : string.Empty);
 
     /// <summary>
     /// Engancha la barra al entorno que ya está corriendo, sin tocar nada más.

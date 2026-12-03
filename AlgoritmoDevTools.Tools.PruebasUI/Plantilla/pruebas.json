@@ -1,0 +1,25 @@
+{
+  // Frontend local (UI.WASM.Server). Las APIs las llama el propio WASM.
+  // https y no http://localhost:5190: el front redirige a https y el localStorage de la app es el de este origen.
+  "urlBase": "https://localhost:5590",
+
+  "timeoutMs": 30000,
+  "verificarTimeoutMs": 5000,
+  // El primer arranque del WASM baja todo el _framework: tarda más que cualquier acción.
+  "arranqueTimeoutMs": 240000,
+  // Pausa entre acciones en modo Lento, para seguirlo en el panel.
+  "lentitudMs": 250,
+
+  // Errores conocidos del arranque que no impiden probar: se cierra el cartel de Blazor y el caso sigue.
+  // DuplicateTypeMapConfigurationException: CreateMap de BasePagedList duplicados en master (26/10/2026).
+  "erroresDeArranqueTolerados": [ "DuplicateTypeMapConfigurationException" ],
+
+  // De qué repos se anota rama, commit y cambios sin commitear en cada corrida (relativos a esta carpeta).
+  "repos": { "ui": "..\\Algoritmo.SoftCerealCore.UI", "back": "..\\AlgoritmoCore" },
+
+  // La base de los pasos sql y de la skill caso-prueba. Con autenticación de Windows.
+  "baseLocal": { "servidor": "localhost,1433", "base": "Algoritmo", "autenticacion": "windows" },
+
+  // El browser de pruebas: el Edge instalado, sin ventana; Chrome si no hay Edge. La pantalla probada mide siempre esto.
+  "navegador": { "preferido": "msedge", "alternativo": "chrome", "viewport": [ 1440, 900 ], "puertoDeDepuracion": false }
+}

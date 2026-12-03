@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "selector.schema.json",
+  "title": "Selector de PruebasUI",
+  "description": "Cómo se encuentra un elemento. Orden de preferencia (el de Playwright): rol + nombre, texto, etiqueta, placeholder, titulo, testId y css al final. Un selector que encuentra más de un elemento hace fallar el paso: afinarlo con dentroDe, conTexto, tiene o n.",
+  "type": "object",
+  "properties": {
+    "rol": { "type": "string", "description": "Rol ARIA (button, textbox, combobox, row, dialog, tab...)." },
+    "nombre": { "type": "string", "description": "Nombre accesible del rol." },
+    "regexNombre": { "type": "string" },
+    "texto": { "type": "string", "description": "Texto visible: el elemento más chico que lo contiene." },
+    "regex": { "type": "string" },
+    "etiqueta": { "type": "string", "description": "La etiqueta del campo (label for, label que lo envuelve o la etiqueta flotante de Syncfusion al lado)." },
+    "placeholder": { "type": "string" },
+    "titulo": { "type": "string" },
+    "testId": { "type": "string" },
+    "dialogo": { "type": "string", "description": "Un diálogo por su título." },
+    "css": { "type": "string", "description": "Último recurso. Nunca ids generados (grid_123456) ni guids." },
+    "exacto": { "type": "boolean", "description": "Igualdad en lugar de 'contiene' (sin distinguir mayúsculas)." },
+    "conTexto": { "type": "string" },
+    "conTextoExacto": { "type": "boolean" },
+    "sinTexto": { "type": "string" },
+    "tiene": { "$ref": "#", "description": "Tiene un descendiente que cumple este selector (relativo al elemento)." },
+    "noTiene": { "$ref": "#" },
+    "dentroDe": { "$ref": "#", "description": "Busca dentro de lo que encuentra este selector." },
+    "n": { "type": "integer", "minimum": 0 },
+    "primero": { "type": "boolean" },
+    "ultimo": { "type": "boolean" },
+    "incluirOcultos": { "type": "boolean" }
+  },
+  "additionalProperties": false
+}

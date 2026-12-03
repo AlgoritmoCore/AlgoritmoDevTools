@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Página fija del grabador</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; }
+    .e-popup { display: none; border: 1px solid #999; position: absolute; background: #fff; }
+    .e-popup.e-popup-open { display: block; }
+    li.e-list-item { padding: 4px 8px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="e-dialog" role="dialog">
+    <div class="e-dlg-header">Alta de comprobante</div>
+    <label for="cuenta">Cuenta</label><input id="cuenta">
+    <label for="clave">Clave</label><input id="clave" type="password">
+    <div class="e-input-group e-ddl" id="combo"><label>Comprobante</label><input readonly></div>
+    <div class="e-ddl e-popup" id="popup"><ul><li class="e-list-item">Pedido de Venta</li><li class="e-list-item">Remito de Ventas</li></ul></div>
+    <button>Aceptar</button>
+  </div>
+  <script>
+    const popup = document.getElementById('popup');
+    document.getElementById('combo').addEventListener('click', () => popup.classList.add('e-popup-open'));
+    popup.addEventListener('click', e => {
+      if (e.target.matches('li')) {
+        document.querySelector('#combo input').value = e.target.textContent;
+        popup.classList.remove('e-popup-open');
+      }
+    });
+  </script>
+</body>
+</html>

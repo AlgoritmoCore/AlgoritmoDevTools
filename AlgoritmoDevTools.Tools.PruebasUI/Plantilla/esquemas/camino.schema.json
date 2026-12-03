@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "camino.schema.json",
+  "title": "Camino o bloque de PruebasUI",
+  "description": "Cómo se recorre una pantalla. Referencia: AlgoritmoDevTools/AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.",
+  "type": "object",
+  "properties": {
+    "motor": { "type": "integer", "minimum": 1, "description": "Versión del lenguaje que exige. Un DevTools con motor menor no lo corre." },
+    "camino": { "type": "string" },
+    "bloque": { "type": "string", "description": "Nombre de un bloque: Tema/Nombre (CVT/ElegirCuenta)." },
+    "descripcion": { "type": "string" },
+    "borrador": { "type": "boolean", "description": "Armado desde el código (skill caso-prueba) y todavía no corrido por tramos. DevTools lo marca; sus casos no graban hasta sacarlo." },
+    "efectos": {
+      "type": "object",
+      "description": "Qué lee y qué escribe: con eso el corredor decide qué corre en paralelo. Sin efectos, el camino corre solo.",
+      "properties": {
+        "lee": { "type": "array", "items": { "type": "string" } },
+        "escribe": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "tramosQueNoGraban": { "type": "array", "items": { "type": "string" }, "description": "Sólo para caminos sin marcas 'graba': los tramos que no graban. Con marcas, lo dicen ellas y esto no se usa." },
+    "datos": { "type": "object", "additionalProperties": { "$ref": "#/$defs/dato" } },
+    "pasos": { "$ref": "#/$defs/pasos" }
+  },
+  "required": [ "pasos" ],
+  "oneOf": [ { "required": [ "camino" ] }, { "required": [ "bloque" ] } ],
+  "$defs": {
+    "dato": {
+      "type": "object",
+      "properties": {
+        "tipo": { "enum": [ "texto", "numero", "fecha", "siNo", "opcion", "lista", "objeto" ] },
+        "obligatorio": { "type": "boolean" },
+        "porDefecto": {},
+        "requiereSi": { "type": "string", "description": "Obligatorio si este otro dato es verdadero." },
+        "descripcion": { "type": "string" },
+        "ejemplo": {},
+        "buscar": { "type": "string", "description": "Un .sql (relativo a la carpeta del camino) que trae valores reales. Lo usa la skill caso-prueba." },
+        "valores": { "type": "array", "items": { "type": "string" } },
+        "de": { "type": "object", "additionalProperties": { "$ref": "#/$defs/dato" } },
+        "campos": { "type": "object", "additionalProperties": { "$ref": "#/$defs/dato" } }
+      },
+      "additionalProperties": false
+    },
+    "pasos": { "type": "array", "items": { "$ref": "#/$defs/paso" } },
+    "selector": { "$ref": "selector.schema.json" },
+    "condicion": {
+      "description": "Un dato ('{desdeTramite}'), visible/oculto (selector), valor de un campo (valor + es/contiene) o igual [a, b]. 'no' lo niega.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "properties": {
+            "visible": { "$ref": "#/$defs/selector" },
+            "oculto": { "$ref": "#/$defs/selector" },
+            "valor": { "$ref": "#/$defs/selector" },
+            "es": { "type": "string" },
+            "contiene": { "type": "string" },
+            "igual": { "type": "array", "minItems": 2, "maxItems": 2 },
+            "no": { "type": "boolean" }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "paso": {
+      "type": "object",
+      "properties": {
+        "paso": { "type": "string", "description": "Nombre del tramo: si falla, 'falló en el paso ...'." },
+        "navegar": { "type": "string", "description": "Ruta de la app (Blazor.navigateTo) o, con 'rutas', una clave." },
+        "rutas": { "type": "object", "additionalProperties": { "type": "string" } },
+        "clic": { "$ref": "#/$defs/selector" },
+        "dobleClic": { "$ref": "#/$defs/selector", "description": "Doble clic, con los mismos chequeos que el clic (árboles de selección, AlgJerarquiaItemSelectorDialog)." },
+        "forzar": { "type": "boolean", "description": "Saca el chequeo 'recibe el evento'. Con comentario de por qué." },
+        "pasar": { "$ref": "#/$defs/selector" },
+        "tipear": { "$ref": "#/$defs/selector" },
+        "numero": { "$ref": "#/$defs/selector" },
+        "fecha": { "$ref": "#/$defs/selector" },
+        "elegir": { "$ref": "#/$defs/selector", "description": "Un AlgComboBox de Syncfusion." },
+        "buscar": { "$ref": "#/$defs/selector", "description": "Un buscador (AlgSearch): tipea y elige de la lista." },
+        "tipeo": { "type": "string", "description": "buscar: qué tipear, si no es la primera palabra del valor." },
+        "pausaMs": { "type": "integer" },
+        "valor": {},
+        "tecla": { "enum": [ "Enter", "Tab", "Escape", "Backspace", "Delete", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End" ] },
+        "esperar": { "description": "quieto, espacioDeTrabajo, arranque, milisegundos o un selector.", "oneOf": [ { "enum": [ "quieto", "espacioDeTrabajo", "arranque" ] }, { "type": "integer" }, { "$ref": "#/$defs/selector" } ] },
+        "oculto": {},
+        "timeoutMs": { "type": "integer" },
+        "verificar": { "$ref": "#/$defs/selector" },
+        "visible": {},
+        "habilitado": { "type": "boolean" },
+        "deshabilitado": { "type": "boolean" },
+        "texto": {},
+        "contieneTexto": { "type": "string" },
+        "cantidad": { "type": "integer" },
+        "url": { "type": "string" },
+        "no": { "type": "boolean" },
+        "captura": { "type": "string" },
+        "sql": { "type": "string", "description": "Un .sql de la carpeta del caso o del camino." },
+        "contiene": {},
+        "noContiene": {},
+        "si": { "$ref": "#/$defs/condicion" },
+        "pasos": { "$ref": "#/$defs/pasos" },
+        "sino": { "$ref": "#/$defs/pasos" },
+        "repetir": { "type": "string", "description": "'{lista}': los pasos corren una vez por elemento." },
+        "como": { "type": "string" },
+        "hasta": { "type": "string", "description": "Un tramo: el caso con ese 'hasta' termina acá, bien. Un 'hasta' que el camino no tiene falla." },
+        "graba": { "type": "string", "minLength": 1, "description": "Punto de no retorno: va justo antes de la acción que graba y dice qué graba ('da de alta la cabecera'). Con 'Sólo repetibles' el caso termina acá, bien, sin grabar; sin tildar, sigue. Dentro de un 'si' cuando sólo graba esa rama." },
+        "siDefecto": { "type": "object", "minProperties": 1, "propertyNames": { "pattern": "^DI-\\d+$" }, "additionalProperties": { "oneOf": [ { "type": "object", "description": "Las claves que cambian en el mismo paso, que se vuelve a hacer: { \"posicion\": 1 }." }, { "$ref": "#/$defs/pasos" } ] }, "description": "Rodeo de un defecto registrado en Defectos\\: si el paso falla con el texto que lo delata y el defecto no está corregido, el caso sigue por el rodeo (un objeto con las claves que cambian o una lista de pasos, sin marcas hasta ni graba) y el resultado lo dice. Corregido, la falla vuelve a ser FALLO." },
+        "posicion": { "type": "integer", "minimum": 1, "description": "elegir: la opción por su lugar en la lista (1 es la primera), sin mirar el texto. Para el rodeo de un defecto, como la opción que el combo muestra en blanco." },
+        "usar": { "type": "string", "description": "Un bloque." },
+        "con": { "type": "object" },
+        "accion": { "enum": [ "VerificarGrabado", "VigilarErroresPosteriores", "ControlarErrorDelBack", "CerrarAlertas", "VolcarGrilla", "DialogoAnidado", "EsperarCargaLineal", "ControlarDescargas", "SinMapeosDuplicados", "MarcarEnGrillaVirtual", "AceptarDialogo" ] },
+        "segundos": { "type": "integer" },
+        "esperaMs": { "type": "integer" },
+        "errorSoloSeRegistra": { "type": "boolean" },
+        "nombre": { "type": "string" },
+        "filas": { "type": "integer" },
+        "titulo": { "type": "string" },
+        "mensajeEsperado": { "type": "string" },
+        "dentroDe": { "$ref": "#/$defs/selector" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

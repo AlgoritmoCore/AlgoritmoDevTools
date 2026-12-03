@@ -123,3 +123,9 @@
     <input type="checkbox" checked="@SinCompilar" disabled="@HayQueControlar" @onchange="CambiarSinCompilar" />
     <span>Levantar sin compilar (--no-build)</span>
 </label>
+<label class="chk" title="@(HayQueControlar
+    ? "Ya hay un entorno corriendo: se aplica la próxima vez que levantes."
+    : "Levanta sin --watch: los servicios no se reinician al tocar código ni al cambiar de rama, útil mientras corren pruebas. Compilar el back con tye arriba igual falla, porque los servicios tienen tomados sus .dll. Sin watch, la barra no puede reiniciar ni subir servicios: para tomar cambios, frená y volvé a levantar.")">
+    <input type="checkbox" checked="@SinWatch" disabled="@HayQueControlar" @onchange="CambiarSinWatch" />
+    <span>Levantar sin reiniciar por cambios (sin --watch)</span>
+</label>

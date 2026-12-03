@@ -33,8 +33,8 @@
                     @onclick="VerLosServicios">&#xE700;</button>
             <button class="barra-accion" disabled="@(!HayEntorno)" title="Agregar al entorno un servicio que no está levantado"
                     @onclick="VerLosQueFaltan">&#xE710;</button>
-            <button class="barra-accion @(_desfasada ? "destacado" : null)" disabled="@(!HayEntorno)"
-                    title="@(_desfasada ? "La base cambió: reiniciá para que los servicios la tomen" : "Reiniciar todos los servicios sin bajar el entorno")"
+            <button class="barra-accion @(_desfasada ? "destacado" : null)" disabled="@(!HayEntorno || !LanzadorDeTye.ConWatch)"
+                    title="@(!LanzadorDeTye.ConWatch ? SinWatch : _desfasada ? "La base cambió: reiniciá para que los servicios la tomen" : "Reiniciar todos los servicios sin bajar el entorno")"
                     @onclick="ReiniciarTodo">&#xE72C;</button>
             <button class="barra-accion frenar" disabled="@(!HayEntorno)" title="Frenar el entorno"
                     @onclick="Frenar">&#xE71A;</button>
@@ -116,7 +116,9 @@
                         }
                         else
                         {
-                            <button disabled="@(_enCurso is not null)" @onclick="() => Accionar(actual)">
+                            var subirSinWatch = actual.Accion == "Subir" && !LanzadorDeTye.ConWatch;
+                            <button disabled="@(_enCurso is not null || subirSinWatch)" title="@(subirSinWatch ? SinWatch : null)"
+                                    @onclick="() => Accionar(actual)">
                                 @(_enCurso == actual.Nombre ? actual.Gerundio : actual.Accion)
                             </button>
                         }

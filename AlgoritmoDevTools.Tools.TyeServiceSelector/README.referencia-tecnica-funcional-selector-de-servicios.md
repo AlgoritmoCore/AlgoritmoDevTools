@@ -97,6 +97,16 @@ Al frenar desde la barra esa consola **se cierra sola** (`LanzadorDeTye.CerrarLa
 
 **Si el entorno lo levantó el usuario desde su propia consola, esa ventana no es nuestra**: no hay PID anotado, se frena el entorno y la consola vuelve al prompt. Cerrarla sería llevarse puesta una sesión ajena.
 
+### Levantar sin watch
+
+La casilla **«Levantar sin reiniciar por cambios (sin --watch)»** está junto a *Levantar sin compilar*. Se guarda en `ConfiguracionDevTools.LevantarSinWatch`, viene destildada y se recuerda entre sesiones. Tildada, `LanzadorDeTye.ConWatch` da false y ni `dev.ps1 run` ni `dev.ps1 tye add` reciben `--watch`. Aplica también al relanzamiento de la barra al cambiar de perfil (`BarraPagina.FrenarYVolverALevantar`). Como *sin compilar*, se deshabilita con un entorno corriendo y toma efecto la próxima vez que se levanta. Por eso el valor guardado es siempre el del entorno vivo, salvo que tye se haya levantado fuera de DevTools.
+
+- **Para qué**: que el entorno no se reinicie al tocar código ni al cambiar de rama, por ejemplo mientras PruebasUI corre pruebas contra él. Cada servicio corre lo último que compiló.
+- **No sirve para compilar el back con tye arriba.** Los servicios tienen tomados sus `.dll` en `bin`, así que el build falla al copiarlos, con o sin watch. Trabajar en paralelo de verdad requiere correr desde una copia congelada fuera del repo, que no está hecho. Sí se puede editar y cambiar de rama.
+- **Lo que deja de andar en la barra**: *Reiniciar todo* y *Subir* un servicio, porque los dos hacen `touch` para que `dotnet watch` reinicie (§7.2). Quedan deshabilitados y su tooltip lo explica (`BarraPagina.SinWatch`). Para tomar cambios o una base nueva: frenar y volver a levantar.
+- **Sin verificar**: qué hace *Bajar* sin watch. Con watch, matar el PID lo deja abajo porque `dotnet watch` espera un cambio de archivo (§7.2). Sin watch, el runner de tye podría relanzar el proceso por su cuenta. Si se lo ve volver solo, deshabilitar también *Bajar* en ese modo.
+- El front de PruebasUI ya corre sin watch (`dotnet run`, `FrontDeLaApp`) y tiene el mismo límite al compilar. Ver `AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md`.
+
 Cerrar el proceso cierra su consola, y con ella los procesos que heredaron esa consola — verificado: un hijo lanzado con `-NoNewWindow` muere junto con la ventana.
 
 ### El botón principal cambia con el momento

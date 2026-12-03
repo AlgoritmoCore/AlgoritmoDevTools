@@ -1,1500 +1,2997 @@
-/*
+﻿/*
+
   Estética de Algoritmo DevTools. Los cuatro temas de Configuraciones viven acá: cada uno redefine
+
   las mismas variables y el resto de las reglas sale de ellas. Un color escrito directo en una regla
+
   queda igual en los cuatro temas, así que no va ninguno.
 
+
+
   Referencia funcional y técnica:
+
   AlgoritmoDevTools.Core/Theming/README.referencia-tecnica-funcional-temas.md
+
 */
 
+
+
 :root,
+
 [data-tema="verde-esperanza"] {
+
   --acento: #00a05e;
+
   --acento-hover: #0fb46d;
+
   --acento-pressed: #008049;
+
   --fondo-lateral: #f4f7f5;
+
   --fondo-barra: #ffffff;
+
   --fondo-principal: #ffffff;
+
   --fondo-campo: #ffffff;
+
   --separador: #dfe6e1;
+
   --texto: #28302c;
+
   --texto-2: #6b7a72;
+
   --boton-2: #eff3f0;
+
   --boton-2-hover: #e3eae5;
+
   --borde-campo: #d6ded9;
+
   --tooltip-fondo: #0a3528;
+
   --exito: #1e7e34;
+
   --error: #b3261e;
+
   --advertencia: #a64d08;
+
   color-scheme: light;
+
 }
+
+
 
 [data-tema="azul-ilusion"] {
+
   --acento: #0e8ee9;
+
   --acento-hover: #2a9df4;
+
   --acento-pressed: #0b72ba;
+
   --fondo-lateral: #f5f6f8;
+
   --fondo-barra: #ffffff;
+
   --fondo-principal: #ffffff;
+
   --fondo-campo: #ffffff;
+
   --separador: #e1e4e8;
+
   --texto: #2b3137;
+
   --texto-2: #6e7b85;
+
   --boton-2: #f0f2f5;
+
   --boton-2-hover: #e4e8ec;
+
   --borde-campo: #d8dde3;
+
   --tooltip-fondo: #0a2a44;
+
   --exito: #1e7e34;
+
   --error: #b3261e;
+
   --advertencia: #a64d08;
+
   color-scheme: light;
+
 }
+
+
 
 [data-tema="verde-esperanza-oscuro"] {
+
   --acento: #0e9c8f;
+
   --acento-hover: #19b2a3;
+
   --acento-pressed: #097a70;
+
   --fondo-lateral: #161c1b;
+
   --fondo-barra: #000000;
+
   --fondo-principal: #1d2423;
+
   --fondo-campo: #252d2c;
+
   --separador: #2b3432;
+
   --texto: #e5edeb;
+
   --texto-2: #96a8a5;
+
   --boton-2: #252d2c;
+
   --boton-2-hover: #303a38;
+
   --borde-campo: #394442;
+
   --tooltip-fondo: #07302c;
+
   --exito: #5cc98d;
+
   --error: #f0756b;
+
   --advertencia: #e0a152;
+
   color-scheme: dark;
+
 }
 
+
+
 [data-tema="azul-ilusion-oscuro"] {
+
   --acento: #4a93be;
+
   --acento-hover: #5ca3cc;
+
   --acento-pressed: #3c7ca2;
+
   --fondo-lateral: #161a1f;
+
   --fondo-barra: #000000;
+
   --fondo-principal: #1d2228;
+
   --fondo-campo: #252b33;
+
   --separador: #2b323a;
+
   --texto: #e5ebf2;
+
   --texto-2: #96a3b0;
+
   --boton-2: #252b33;
+
   --boton-2-hover: #303841;
+
   --borde-campo: #38414c;
+
   --tooltip-fondo: #0d2436;
+
   --exito: #5cc98d;
+
   --error: #f0756b;
+
   --advertencia: #e0a152;
+
   color-scheme: dark;
+
 }
+
+
 
 * { box-sizing: border-box; }
 
+
+
 html, body {
+
   height: 100%;
+
   margin: 0;
+
   overflow: hidden;
+
   font-family: "Segoe UI", system-ui, sans-serif;
+
   font-size: 13px;
+
   background: var(--fondo-principal);
+
   color: var(--texto);
+
   user-select: none;
+
 }
+
+
 
 #app { height: 100%; }
 
+
+
 /*
+
   Hasta dónde baja el degradado: la línea que hay debajo del botón de inicio. El número sale
+
   de sumar lo que queda por encima de ella —el relleno de arriba del panel, el alto del
+
   botón, el hueco entre ítems y su propio margen—, así que si cambia alguno de esos hay que
+
   recalcularlo. No es un color y por eso no vive en las paletas.
+
 */
+
 :root { --alto-del-degradado: 58px; }
+
+
 
 /* ---------- Armazón ---------- */
 
+
+
 /*
+
   El tema cuelga de acá, así que el color del texto también. El <body> queda afuera del [data-tema],
+
   de modo que su `color` siempre resuelve con el tema claro: todo lo que no fije el suyo —los
+
   títulos, las etiquetas de los tildes, los textos de confirmación— heredaría de ahí y en los temas
+
   oscuros quedaría negro sobre fondo negro.
+
 */
+
 .shell {
+
   display: flex;
+
   flex-direction: column;
+
   height: 100%;
+
   background: var(--fondo-principal);
+
   color: var(--texto);
+
 }
 
 
+
+
+
 /*
+
   Lleva el mismo degradado que el panel de íconos porque es lo que se ve por debajo de la
+
   curva con la que arranca el contenido: ahí el fondo tiene que seguir siendo el del panel,
+
   no el de la pantalla.
+
 */
+
 .cuerpo {
+
   flex: 1;
+
   display: flex;
+
   min-height: 0;
+
   background: linear-gradient(to bottom, var(--fondo-barra) 0, var(--fondo-lateral) var(--alto-del-degradado));
+
 }
 
+
+
 /*
+
   Barra de íconos. El fondo es el mismo gris del resto de la aplicación: el acento queda reservado
+
   para el ítem elegido, que es lo único que tiene que saltar a la vista.
 
+
+
   No scrollea ni recorta a propósito: el tooltip de cada ícono se dibuja por fuera de la franja.
+
 */
+
 .lateral {
+
   width: 60px;
+
   flex: none;
+
   /*
+
     Arriba arranca del color de la barra de título y recién después toma el suyo: el panel
+
     queda colgando de la barra en vez de empezar con un corte. Son dos superficies pegadas
+
     que no son la misma, y el salto se ve.
+
   */
+
   background: linear-gradient(to bottom, var(--fondo-barra) 0, var(--fondo-lateral) var(--alto-del-degradado));
+
   padding: 10px 0 12px;
+
   display: flex;
+
   flex-direction: column;
+
   align-items: center;
+
   gap: 6px;
+
   overflow: visible;
+
   z-index: 10;
+
 }
+
+
+
 
 
 .nav-item {
+
   position: relative;
+
   width: 40px;
+
   height: 40px;
+
   flex: none;
+
   display: grid;
+
   place-items: center;
+
   border: 0;
+
   border-radius: 10px;
+
   background: transparent;
+
   cursor: pointer;
+
   padding: 0;
+
   transition: background-color .12s ease;
+
 }
+
 .nav-item svg {
+
   width: 21px;
+
   height: 21px;
+
   stroke: var(--texto-2);
+
   stroke-width: 1.6;
+
   fill: none;
+
   transition: stroke .12s ease;
+
 }
+
 /* Los iconos de Bootstrap son siluetas rellenas, no trazos: se les da vuelta fill y stroke para
+
    que sigan el mismo color que los trazados a mano segun el estado del item.
 
+
+
    El stroke se apaga en TODOS los estados y no solo en el de reposo: `.nav-item:hover svg` tiene
+
    exactamente la misma especificidad que `.nav-item svg.ico-bi` y viene despues en el archivo, asi
+
    que al pasar el mouse le devolvia el trazo. Silueta rellena mas contorno se ve engrosada, como
+
    si el icono pasara a negrita. */
+
 .nav-item svg.ico-bi,
+
 .nav-item:hover svg.ico-bi,
+
 .nav-item.activo svg.ico-bi,
+
 .nav-item.activo:hover svg.ico-bi { stroke: none; }
+
+
 
 .nav-item svg.ico-bi { fill: var(--texto-2); transition: fill .12s ease, transform .12s ease; }
 
+
+
 .nav-item:hover { background: var(--boton-2-hover); }
+
 .nav-item:hover svg { stroke: var(--texto); }
 
+
+
 /* Sin trazo que engrosar, el realce del hover es apenas de tamano. */
+
 .nav-item:hover svg.ico-bi { fill: var(--texto); transform: scale(1.12); }
 
+
+
 /* El acento se usa sólo acá: es lo único de la franja que tiene que saltar a la vista. */
+
 .nav-item.activo { background: var(--acento); }
+
 .nav-item.activo svg,
+
 .nav-item.activo:hover svg { stroke: #fff; }
+
 .nav-item.activo svg.ico-bi,
+
 .nav-item.activo:hover svg.ico-bi { fill: #fff; }
+
 .nav-item.activo:hover { background: var(--acento-hover); }
+
+
 
 .nav-item.pie { margin-top: auto; }
 
+
+
 /* Separa el inicio de la lista de herramientas: no es una herramienta más. */
+
 .separador-lateral {
+
   width: 26px;
+
   height: 1px;
+
   flex: none;
+
   background: var(--separador);
+
   margin: 2px 0 4px;
+
 }
+
 .nav-item:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
 
+
+
 /*
+
   Tooltip propio. El del sistema sale del `title` con su demora y su aspecto de Windows, que en esta
+
   pantalla desentona; este sale al instante y sigue el tema.
+
 */
+
 .nav-item::after {
+
   content: attr(data-tooltip);
+
   position: absolute;
+
   left: calc(100% + 9px);
+
   top: 50%;
+
   transform: translateY(-50%);
+
   padding: 7px 12px;
+
   border-radius: 7px;
+
   background: var(--tooltip-fondo);
+
   color: #fff;
+
   font-size: 12.5px;
+
   line-height: 1;
+
   white-space: nowrap;
+
   opacity: 0;
+
   pointer-events: none;
+
   transition: opacity .1s ease;
+
   z-index: 30;
+
 }
+
 .nav-item:hover::after,
+
 .nav-item:focus-visible::after { opacity: 1; }
 
+
+
 @media (prefers-reduced-motion: reduce) {
+
   .nav-item, .nav-item svg, .nav-item::after { transition: none; }
 
+
+
   /* Sin transicion, el crecimiento del hover es un salto: mejor que no pase. El color alcanza. */
+
   .nav-item:hover svg.ico-bi { transform: none; }
+
 }
 
+
+
 /*
+
   La esquina de arriba va redondeada: donde se juntan la barra de título, el panel y el
+
   contenido quedaba una punta en ángulo recto, y es justo el lugar donde se ven las tres
+
   superficies a la vez. Redondeada, el contenido se lee como una hoja apoyada sobre el
+
   panel en lugar de otro rectángulo pegado al lado.
+
 */
+
 .contenido {
+
   flex: 1;
+
   min-width: 0;
+
   background: var(--fondo-principal);
+
   border-top-left-radius: 20px;
+
   /*
+
     El separador va de este lado y no como borde derecho del panel: ahí era una recta que
+
     subía hasta la barra de título y cruzaba la curva por delante. Puesto en el elemento
+
     redondeado, dobla con ella.
+
   */
+
   border-left: 1px solid var(--separador);
+
   padding: 20px 24px;
+
   overflow-y: auto;
 
+
+
   /*
+
     En columna para que el bloque largo de cada pantalla —la salida, la lista de casillas, el árbol—
+
     se mida contra el lugar que queda y no contra la ventana entera. Ver la regla de abajo.
+
   */
+
   display: flex;
+
   flex-direction: column;
+
 }
 
+
+
 /*
+
   Los bloques que pueden crecer sin fin van con el tope que les deje el resto de la pantalla.
 
+
+
   Antes cada uno tenía el suyo en vh —46vh la salida, 44vh el árbol, 38vh las casillas— y eso mide
+
   contra la ventana, que no es lo mismo que el lugar libre: en Commands Maker, con la confirmación
+
   de agregar dominio abierta, el encabezado y los botones se comían 430 de los 572 útiles y la
+
   salida seguía pidiendo sus 294, así que la pantalla se pasaba 112 y había que scrollear.
 
+
+
   Al ser items de un contenedor en columna con altura definida, alcanza con dejarlos encoger
+
   (min-height: 0, que es lo que un item de flex no hace por su cuenta) y sacarles el tope fijo: se
+
   quedan con su alto natural mientras entre, y cuando no entra se achican y scrollean adentro, que
+
   es lo que ya hacían. La pantalla no scrollea en ningún caso.
 
+
+
   Sólo los hijos directos: una .salida adentro de una .confirmacion —el `winget install` del
+
   convertidor— no es item de este flex y conserva su alto natural.
+
 */
+
 .contenido > .salida,
+
 .contenido > .lista-chk,
+
 .contenido > .arbol-caja,
+
 .contenido > .listado-limpieza {
+
   min-height: 0;
+
   max-height: none;
+
 }
 
+
+
 /*
+
   El listado del Disk Cleaner no tenía tope de ninguna clase: son dos tablas que crecen con lo que
+
   se haya encontrado, y con los dos grupos abiertos la pantalla pedía 1040 contra 612 de lugar. Se
+
   scrollea acá adentro para que el estado del disco y la barra —que es contra lo que uno decide qué
+
   borrar— queden fijos arriba en lugar de irse para arriba con la rueda.
+
 */
+
 .listado-limpieza { overflow-y: auto; }
 
+
+
 .barra-estado {
+
   height: 28px;
+
   flex: none;
+
   display: flex;
+
   align-items: center;
+
   background: var(--fondo-lateral);
+
   border-top: 1px solid var(--separador);
+
   color: var(--texto-2);
+
   font-size: 12px;
+
 }
+
 .barra-estado span { padding: 0 14px; white-space: nowrap; flex: none; }
+
 .barra-estado span + span { border-left: 1px solid var(--separador); }
+
 /* El mensaje ocupa lo que queda en una sola línea: si es largo se corta con "…" y el texto completo queda en el title. */
+
 .barra-estado span.barra-mensaje { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
 /* El spinner es un span dentro del mensaje: sin esto hereda el padding y el borde de los separadores y se ve ovalado. */
+
 .barra-estado span.girando {
+
   flex: none;
+
   padding: 0;
+
   margin-right: 6px;
+
   border: 2px solid var(--borde-campo);
+
   border-top-color: var(--acento);
+
 }
+
+
 
 /* Barra de progreso de la tarea de dev.ps1 (db 30, db 31, db adopt). */
+
 .barra-progreso {
+
   /* El contenido es una columna flex: sin esto, con la salida desplegada la barra se achica a 0 px y desaparece. */
+
   flex-shrink: 0;
+
   height: 6px;
+
   max-width: 640px;
+
   margin: 4px 0 10px;
+
   border-radius: 3px;
+
   background: var(--borde-campo);
+
   overflow: hidden;
+
 }
+
 .barra-progreso > div { height: 100%; border-radius: 3px; background: var(--acento); transition: width .4s ease; }
+
 .barra-progreso.exito > div { background: var(--exito); }
+
 .barra-progreso.error > div { background: var(--error); }
+
 /* Causa del error de la tarea: a la vista, sin tener que buscarla en la salida. */
+
 .error-tarea {
+
   flex-shrink: 0;
+
   max-width: 820px;
+
   margin: 0 0 10px;
+
   padding: 8px 12px;
+
   border-left: 3px solid var(--error);
+
   background: color-mix(in srgb, var(--error) 8%, transparent);
+
   overflow-wrap: anywhere;
+
 }
+
 .error-tarea { position: relative; padding-right: 44px; }
+
 .error-tarea .copiar-error { position: absolute; top: 4px; right: 4px; }
+
 .error-tarea p { margin: 2px 0; }
+
 .error-tarea b { color: var(--error); font-weight: 600; }
 
+
+
 /* Sin total conocido (adopt) avanza de forma indeterminada. */
+
 .barra-progreso.indeterminada > div { width: 30%; animation: progreso-indeterminado 1.4s ease-in-out infinite; }
+
 @keyframes progreso-indeterminado { from { margin-left: -30%; } to { margin-left: 100%; } }
+
 @media (prefers-reduced-motion: reduce) { .barra-progreso.indeterminada > div { animation-duration: 4s; } }
 
+
+
 /* ---------- Tipografía de contenido ---------- */
+
 h2 { margin: 0; font-size: 17px; font-weight: 600; }
 
+
+
 /* El título con el signo de pregunta que explica para qué sirve la herramienta. */
+
 .titulo { display: flex; align-items: center; gap: 8px; }
 
+
+
 /* Separa el encabezado del contenido con la misma línea de 1px que el resto de la aplicación. */
+
 .hr-titulo {
+
   border: 0;
+
   border-top: 1px solid var(--separador);
+
   margin: 13px 0 0;
+
 }
+
+
 
 .ayuda {
+
   position: relative;
+
   width: 14px;
+
   height: 14px;
+
   flex: none;
+
   border-radius: 50%;
+
   color: var(--texto-2);
+
   /*
+
     El círculo acompaña al signo en vez de seguir el borde de los campos: ese borde está pensado
+
     para apoyarse sobre el fondo de un campo, y sobre el fondo de la página —en los temas oscuros
+
     sobre todo— se pierde del todo y deja el signo flotando solo.
+
   */
+
   border: 1px solid var(--texto-2);
+
   border-color: color-mix(in srgb, currentColor 55%, transparent);
+
   font-size: 10px;
+
   font-weight: 600;
+
   line-height: 1;
+
   display: grid;
+
   place-items: center;
+
   cursor: help;
+
   user-select: none;
+
 }
+
 .ayuda:hover, .ayuda:focus-visible { border-color: var(--acento); color: var(--acento); }
+
 .ayuda:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
+
+
 /* Cuelga del título hacia abajo, no al costado: arriba no hay lugar y el texto es una frase. */
+
 .ayuda::after {
+
   content: attr(data-tooltip);
+
   position: absolute;
+
   top: calc(100% + 8px);
+
   left: -6px;
+
   width: max-content;
+
   max-width: 320px;
+
   padding: 8px 12px;
+
   border-radius: 7px;
+
   background: var(--tooltip-fondo);
+
   color: #fff;
+
   font-size: 12.5px;
+
   line-height: 1.45;
+
   white-space: normal;
+
   text-align: left;
+
   opacity: 0;
+
   pointer-events: none;
+
   transition: opacity .1s ease;
+
   z-index: 30;
+
 }
+
 .ayuda:hover::after, .ayuda:focus-visible::after { opacity: 1; }
+
 @media (prefers-reduced-motion: reduce) { .ayuda::after { transition: none; } }
+
 .sub { margin: 4px 0 0; font-size: 12px; color: var(--texto-2); }
 
+
+
 .grupo {
+
   margin: 18px 0 9px;
+
   font-size: 11px;
+
   letter-spacing: .06em;
+
   text-transform: uppercase;
+
   color: var(--texto-2);
+
   display: flex;
+
   align-items: center;
+
   gap: 7px;
+
 }
 
+
+
 /*
+
   El encabezado va en mayúsculas, pero su explicación no: el tooltip hereda el text-transform del
+
   título y una frase entera gritada no se lee.
+
 */
+
 .grupo .ayuda::after {
+
   text-transform: none;
+
   letter-spacing: normal;
+
 }
+
+
 
 /* ---------- Inicio ---------- */
 
+
+
 /*
+
   Lo de la versión nueva era un bloque de acá, arriba de las tarjetas. Se fue a una pastilla
+
   (.pastilla, más abajo): puesto en el inicio sólo lo veía el que pasaba por el inicio.
+
 */
+
 .saludo { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+
 .saludo-sub { margin: 5px 0 0; font-size: 13px; color: var(--texto-2); }
 
+
+
 .tarjetas {
+
   margin-top: 22px;
+
   display: grid;
+
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+
   gap: 12px;
+
   max-width: 1000px;
+
 }
+
+
 
 .tarjeta {
+
   border: 1px solid var(--separador);
+
   background: var(--fondo-campo);
+
   padding: 14px 16px 16px;
+
   min-width: 0;
+
 }
+
+
 
 .tarjeta-titulo {
+
   margin: 0;
+
   font-size: 10.5px;
+
   letter-spacing: .07em;
+
   text-transform: uppercase;
+
   color: var(--texto-2);
+
 }
 
+
+
 /*
+
   El dato va grande porque es lo único que se viene a mirar acá: contra qué base se trabaja, cuántos
+
   servicios levantan. El resto de la tarjeta lo acompaña.
+
 */
+
 .tarjeta-valor {
+
   margin: 9px 0 0;
+
   font-size: 20px;
+
   font-weight: 600;
+
   color: var(--acento);
+
   line-height: 1.2;
+
   overflow-wrap: anywhere;
+
 }
+
 .tarjeta-valor.sin-dato { color: var(--texto-2); font-weight: 500; }
+
 .tarjeta-valor .de { font-size: 14px; font-weight: 400; color: var(--texto-2); }
 
+
+
 .tarjeta-detalle {
+
   margin: 7px 0 0;
+
   font-size: 12px;
+
   color: var(--texto-2);
+
   line-height: 1.45;
+
   overflow-wrap: anywhere;
+
 }
 
+
+
 /*
+
   La lista de servicios que van a levantar es el único dato del Inicio sin tope: son los nombres de
+
   todos los activos, y con un perfil entero son veinte. La fila del grid crece con ella y termina
+
   empujando la tarjeta del disco fuera de la ventana: con veinte nombres el Inicio pedía 639 contra
+
   los 580 que daba la ventana, y ni siquiera alcanza con haberla agrandado a 640, porque ahí queda
+
   al borde y un nombre más lo vuelve a sacar.
 
+
+
   Se acota a tres líneas y scrollea adentro, igual que .lista-chk y .arbol-caja. Tres y no dos
+
   porque con dos no se alcanza a leer ni la mitad de un perfil chico.
+
 */
+
 .tarjeta-detalle.acotado {
+
   max-height: 4.35em;
+
   overflow-y: auto;
+
 }
+
+
 
 /* Rueda de espera, para lo que tarda lo suficiente como para que parezca que no pasa nada. */
+
 .girando {
+
   display: inline-block;
+
   width: 13px;
+
   height: 13px;
+
   vertical-align: -1px;
+
   border: 2px solid var(--borde-campo);
+
   border-top-color: var(--acento);
+
   border-radius: 50%;
+
   animation: girar .7s linear infinite;
+
 }
+
 @keyframes girar { to { transform: rotate(360deg); } }
+
 @media (prefers-reduced-motion: reduce) { .girando { animation-duration: 2.4s; } }
 
+
+
 /* ---------- Controles ---------- */
+
 .btn {
+
   height: 34px;
+
   padding: 0 18px;
+
   border: 0;
+
   border-radius: 0;
+
   cursor: pointer;
+
   font: inherit;
+
   display: inline-flex;
+
   align-items: center;
+
   justify-content: center;
+
   transition: background-color .12s ease;
+
 }
+
 .btn:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
+
+
 .btn-primario { background: var(--acento); color: #fff; font-weight: 600; }
+
 .btn-primario:hover { background: var(--acento-hover); }
+
 .btn-primario:active { background: var(--acento-pressed); }
 
+
+
 .btn-secundario { background: var(--boton-2); color: var(--texto); border: 1px solid var(--borde-campo); }
+
 .btn-secundario:hover { background: var(--boton-2-hover); }
+
 .btn-secundario:active { background: var(--borde-campo); }
 
+
+
 /* Ícono suelto que actúa como botón: sin fondo ni borde, toma el acento al pasar el mouse.
+
    El texto va en el title y en el aria-label. */
+
 .btn-icono, .btn-icono:hover, .btn-icono:active { background: transparent; border: 0; }
+
 .btn-icono { width: 28px; padding: 0; color: var(--texto-2); transition: color .12s ease; }
+
 .btn-icono:hover:not(:disabled) { color: var(--acento); }
+
 .btn-icono svg { width: 16px; height: 16px; fill: currentColor; }
+
 /* Grupo de botones con ícono: una tira con borde común y separadores entre los botones. */
+
 .grupo-iconos { display: inline-flex; border: 1px solid var(--borde-campo); border-radius: 6px; overflow: hidden; }
+
 .grupo-iconos .btn-icono { width: 36px; height: 32px; background: var(--boton-2); }
+
 .grupo-iconos .btn-icono + .btn-icono { border-left: 1px solid var(--borde-campo); }
+
 .grupo-iconos .btn-icono:hover:not(:disabled) { background: var(--boton-2-hover); }
 
+
+
 /* Botones de texto unidos, como el grupo de íconos: «Correr migración de: [dominio | Todos | Retomar desde X]». */
+
 /* Sin overflow oculto: la lista de un Desplegable tiene que poder salir del grupo. Las puntas redondeadas las ponen
+
    el primer y el último hijo. */
+
 .grupo-botones { display: inline-flex; border: 1px solid var(--borde-campo); border-radius: 6px; }
+
 .grupo-botones > :first-child, .grupo-botones > :first-child .desplegable-valor { border-radius: 5px 0 0 5px; }
+
 .grupo-botones > :last-child, .grupo-botones > :last-child .desplegable-valor { border-radius: 0 5px 5px 0; }
+
 .grupo-botones button {
+
   height: 34px;
+
   padding: 0 16px;
+
   border: 0;
+
   background: var(--boton-2);
+
   color: var(--texto);
+
   font: inherit;
+
   cursor: pointer;
+
 }
+
 .grupo-botones button + button { border-left: 1px solid var(--borde-campo); }
+
 .grupo-botones button:hover:not(:disabled) { background: var(--boton-2-hover); }
+
 .grupo-botones button:disabled { color: var(--texto-2); cursor: default; opacity: .6; }
+
 /*
+
   Desplegable (Componentes/Desplegable.razor): el valor se ve como texto en negrita con una flechita, pegado al botón
+
   que lo antecede ("Desde OperacionesComerciales ▾"), y al hacer clic abre la lista debajo.
+
 */
+
 .desplegable { position: relative; display: inline-flex; }
+
 .grupo-botones .desplegable + button { border-left: 1px solid var(--borde-campo); }
+
 .grupo-botones button:has(+ .desplegable) { padding-right: 5px; }
+
 .desplegable-valor {
+
   display: inline-flex;
+
   align-items: center;
+
   gap: 5px;
+
   height: 34px;
+
   padding: 0 12px 0 0;
+
   border: 0;
+
   background: var(--boton-2);
+
   color: var(--texto);
+
   font: inherit;
+
   font-weight: 600;
+
   cursor: pointer;
+
 }
+
 .grupo-botones .desplegable-valor { padding: 0 12px 0 0; }
+
 .desplegable-valor:hover:not(:disabled) { background: var(--boton-2-hover); color: var(--acento); }
+
 .desplegable-valor:disabled { color: var(--texto-2); cursor: default; opacity: .6; }
+
 .desplegable-flecha { font-size: 11px; opacity: .7; }
+
 .desplegable-fondo { position: fixed; inset: 0; z-index: 40; }
+
 .desplegable-lista {
+
   position: absolute;
+
   top: calc(100% + 4px);
+
   left: 0;
+
   z-index: 41;
+
   display: flex;
+
   flex-direction: column;
+
   min-width: 100%;
+
   max-height: 320px;
+
   overflow-y: auto;
+
   padding: 4px 0;
+
   border: 1px solid var(--borde-campo);
+
   border-radius: 6px;
+
   background: var(--fondo-campo);
+
   box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+
 }
+
 .desplegable-lista button,
+
 .grupo-botones .desplegable-lista button {
+
   height: auto;
+
   padding: 7px 14px;
+
   border: 0;
+
   border-radius: 0;
+
   background: transparent;
+
   color: var(--texto);
+
   font: inherit;
+
   font-weight: normal;
+
   text-align: left;
+
   white-space: nowrap;
+
   cursor: pointer;
+
 }
+
 .desplegable-lista button:hover { background: var(--boton-2-hover); }
+
 .desplegable-lista button.elegida { font-weight: 600; color: var(--acento); }
+
 /* Dentro de un título de grupo, el ícono va a la altura del texto. */
+
 .grupo .btn-icono { height: 18px; width: 22px; vertical-align: middle; margin-left: 6px; }
 
+
+
 .campo {
+
   height: 34px;
+
   padding: 0 10px;
+
   background: var(--fondo-campo);
+
   color: var(--texto);
+
   border: 1px solid var(--borde-campo);
+
   border-radius: 0;
+
   font: inherit;
+
   width: 100%;
+
 }
+
 .campo:focus { outline: 0; border-color: var(--acento); }
+
+
 
 .acciones { margin-top: 18px; display: flex; gap: 10px; }
 
+
+
 .chk { display: flex; align-items: center; gap: 9px; cursor: pointer; margin: 9px 0; }
+
 /*
+
   El acento va en todas las casillas y no sólo en las de .chk.
 
+
+
   Las de la grilla del Disk Cleaner van sueltas en la celda, sin esa clase, así que se quedaban con
+
   el azul de Windows en los cuatro temas —y con el tema verde era un azul que no aparecía en ningún
+
   otro lado de la pantalla—. Una casilla es una casilla: el color sale del tema, esté donde esté.
+
 */
+
 input[type="checkbox"] { accent-color: var(--acento); width: 15px; height: 15px; }
 
+
+
 /* ---------- Tarjetas de tema ---------- */
+
 .temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; max-width: 700px; }
 
+
+
 .tema-card {
+
   border: 1px solid var(--borde-campo);
+
   padding: 8px;
+
   cursor: pointer;
+
   background: var(--fondo-principal);
+
   text-align: left;
+
   font: inherit;
+
   color: var(--texto);
+
 }
+
 .tema-card.elegido { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
+
 .tema-card:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
+
+
 .tema-mini { height: 38px; display: flex; border: 1px solid rgba(128,128,128,.22); }
+
 .tema-mini .mini-lateral { width: 30%; }
+
 .tema-mini .mini-cuerpo { flex: 1; display: flex; align-items: flex-end; padding: 5px; }
+
 .tema-mini .mini-boton { width: 58%; height: 9px; }
 
+
+
 .tema-nombre { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 11.5px; }
+
 .tema-radio {
+
   width: 12px; height: 12px; border-radius: 50%; flex: none;
+
   border: 1px solid var(--borde-campo); display: grid; place-items: center;
+
 }
+
 .tema-card.elegido .tema-radio { border-color: var(--acento); }
+
 .tema-card.elegido .tema-radio::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--acento); }
+
+
 
 /* ---------- Piezas de las herramientas ---------- */
 
+
+
 /* Datos de contexto de la pantalla: rutas, commits, conteos. */
+
 .metadatos { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; font-size: 12px; color: var(--texto-2); }
+
 .metadatos b { color: var(--texto); font-weight: 500; }
+
 .mono { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; }
 
+
+
 /* Salida de texto largo: el equivalente del cuadro de resultados de la ventana clásica. */
+
 .salida {
+
   margin-top: 16px;
+
   padding: 12px 14px;
+
   background: var(--fondo-campo);
+
   border: 1px solid var(--borde-campo);
+
   color: var(--texto);
+
   font-family: Consolas, "Cascadia Mono", ui-monospace, monospace;
+
   font-size: 12px;
+
   line-height: 1.5;
+
   white-space: pre-wrap;
+
   overflow: auto;
+
   max-height: 46vh;
+
   user-select: text;
+
 }
+
+
 
 .linea-estado { margin: 14px 0 0; font-size: 12.5px; }
 
+
+
 input.campo[readonly] { color: var(--texto-2); }
 
+
+
 /*
+
   Configuraciones: el menú de secciones a la izquierda y el contenido al lado. Una sola sección a la
+
   vista, porque apiladas obligan a buscar con la rueda lo que uno vino a cambiar.
+
 */
+
 .ajustes {
+
   display: flex;
+
   gap: 30px;
+
   align-items: flex-start;
+
   margin-top: 16px;
+
 }
+
+
 
 .ajustes-menu {
+
   width: 210px;
+
   flex: none;
+
   display: flex;
+
   flex-direction: column;
+
   gap: 1px;
+
 }
 
+
+
 .ajustes-grupo {
+
   margin: 14px 0 6px;
+
   font-size: 11px;
+
   letter-spacing: .06em;
+
   text-transform: uppercase;
+
   color: var(--texto-2);
+
 }
+
+
 
 .ajustes-grupo:first-child { margin-top: 0; }
 
+
+
 .ajustes-item {
+
   text-align: left;
+
   padding: 8px 12px;
+
   border: 0;
+
   border-radius: 7px;
+
   background: transparent;
+
   color: var(--texto);
+
   font: inherit;
+
   cursor: pointer;
+
   transition: background-color .12s ease;
+
 }
+
+
 
 .ajustes-item:hover { background: var(--boton-2); }
 
+
+
 /* La elegida se marca con el acento, igual que el ícono activo del panel lateral. */
+
 .ajustes-item.activo {
+
   background: var(--boton-2);
+
   color: var(--acento);
+
   font-weight: 600;
+
 }
+
+
 
 .ajustes-item:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
+
+
 /* min-width para que un texto largo no estire la fila y empuje al menú. */
+
 .ajustes-cuerpo {
+
   flex: 1;
+
   min-width: 0;
+
 }
+
+
 
 /* Ya tiene el nombre de la sección arriba: adentro el primer título no necesita separarse más. */
+
 .ajustes-cuerpo > .grupo:first-child { margin-top: 0; }
 
+
+
 /*
+
   Árbol de exportación. Cada nivel se corre a la derecha y cuelga de una línea vertical, que es lo
+
   que deja seguir a qué herramienta pertenece un elemento sin tener que contar sangrías.
+
 */
+
 .arbol, .arbol ul {
+
   list-style: none;
+
   margin: 0;
+
   padding: 0;
+
 }
 
+
+
 .arbol ul {
+
   margin-left: 8px;
+
   padding-left: 14px;
+
   border-left: 1px solid var(--separador);
+
 }
+
+
 
 .arbol .chk { margin: 5px 0; }
 
+
+
 .arbol .rama + .rama { margin-top: 12px; }
+
+
 
 .arbol .rama-titulo { font-weight: 600; }
 
+
+
 .arbol .rama-vacia {
+
   margin: 5px 0;
+
   font-size: 12px;
+
   color: var(--texto-2);
+
 }
+
+
 
 /* No crece sin fin: con muchos dominios y perfiles, el bloque se vuelve impracticable. */
+
 .arbol-caja {
+
   max-height: 44vh;
+
   overflow: auto;
+
   margin-top: 4px;
+
   padding-right: 6px;
+
 }
 
+
+
 /* El visor no muestra confirm() del navegador, asi que la confirmacion vive en la pagina. */
+
 .confirmacion {
+
   margin-top: 14px;
+
   padding: 12px 14px;
+
   border: 1px solid var(--borde-campo);
+
   border-left: 3px solid var(--advertencia);
+
   background: var(--fondo-campo);
+
 }
+
 .confirmacion p { margin: 0; font-size: 13px; }
+
 .confirmacion .acciones { margin-top: 12px; }
+
+
 
 .btn:disabled { opacity: .5; cursor: default; }
 
+
+
 /* Lista de casillas con scroll, para cuando son muchas (servicios, dominios). */
+
 .lista-chk {
+
   margin-top: 10px;
+
   border: 1px solid var(--borde-campo);
+
   background: var(--fondo-campo);
+
   max-height: 38vh;
+
   overflow-y: auto;
+
   padding: 6px 10px;
+
 }
+
 .lista-chk .chk { margin: 5px 0; }
 
-/*
-  Tres columnas, llenadas de arriba hacia abajo: el tye.yaml se lee en orden, y repartir por filas
-  rompería esa lectura.
-*/
-.lista-chk.columnas { columns: 3; column-gap: 24px; }
-.lista-chk.columnas .chk { break-inside: avoid; }
-@media (max-width: 900px) { .lista-chk.columnas { columns: 2; } }
-@media (max-width: 560px) { .lista-chk.columnas { columns: 1; } }
+
 
 /*
-  Servicios del Selector de Tye: se ven todos de una, sin scroll interno, porque elegir qué levantar exige ver la
-  lista entera. En vez de tres columnas fijas, tantas columnas de 170px como entren en el ancho, y menos aire entre
-  renglones: así la lista queda baja aunque tye.yaml crezca.
+
+  Tres columnas, llenadas de arriba hacia abajo: el tye.yaml se lee en orden, y repartir por filas
+
+  rompería esa lectura.
+
 */
+
+.lista-chk.columnas { columns: 3; column-gap: 24px; }
+
+.lista-chk.columnas .chk { break-inside: avoid; }
+
+@media (max-width: 900px) { .lista-chk.columnas { columns: 2; } }
+
+@media (max-width: 560px) { .lista-chk.columnas { columns: 1; } }
+
+
+
+/*
+
+  Servicios del Selector de Tye: se ven todos de una, sin scroll interno, porque elegir qué levantar exige ver la
+
+  lista entera. En vez de tres columnas fijas, tantas columnas de 170px como entren en el ancho, y menos aire entre
+
+  renglones: así la lista queda baja aunque tye.yaml crezca.
+
+*/
+
 .lista-chk.columnas.sin-tope {
+
   max-height: none;
+
   overflow: visible;
+
   columns: 170px auto;
+
 }
+
 .lista-chk.sin-tope .chk { margin: 3px 0; }
+
+
 
 select.campo { padding: 0 8px; }
 
+
+
 .fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+
 .fila .campo { flex: 1; min-width: 180px; }
 
 
+
+
+
 /* ---------- Estado ---------- */
+
 .estado-exito { color: var(--exito); }
+
 .estado-error { color: var(--error); }
+
 .estado-advertencia { color: var(--advertencia); }
+
 .estado-neutro { color: var(--texto-2); }
+
+
 
 /* ---------- Avisos que se van solos ---------- */
 
+
+
 /*
+
   Esquina de abajo a la derecha, apilados, el más nuevo abajo.
 
+
+
   Para lo que termina cuando el usuario ya está en otra pantalla. La barra de estado no servía para
+
   eso: son veintiocho píxeles al pie, en gris, y el aviso de que el análisis del disco había
+
   terminado pasaba desapercibido.
 
+
+
   Por encima de la barra de estado y no tapándola, que sigue mostrando contra qué base se trabaja.
+
 */
+
 .pastillas {
+
   position: fixed;
+
   right: 18px;
+
   bottom: 40px;
+
   z-index: 50;
+
   display: flex;
+
   flex-direction: column;
+
   gap: 8px;
+
   align-items: flex-end;
 
+
+
   /* Para que el hueco entre pastillas no se coma los clics de lo que haya abajo. */
+
   pointer-events: none;
+
 }
+
+
 
 .pastilla {
+
   pointer-events: auto;
+
   display: flex;
+
   align-items: center;
+
   gap: 12px;
+
   max-width: 420px;
+
   padding: 11px 12px 11px 14px;
+
   background: var(--fondo-campo);
+
   border: 1px solid var(--borde-campo);
 
+
+
   /*
+
     La franja del costado lleva el color del estado y el texto queda legible: pintar el fondo entero
+
     del color obliga a elegir un texto que funcione en las cuatro paletas, y en los temas oscuros
+
     siempre quedaba alguno flojo.
+
   */
+
   border-left: 3px solid currentColor;
+
   box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+
   font-size: 12.5px;
+
   animation: entra-pastilla .18s ease-out;
+
 }
+
+
 
 /* El color del estado se queda en la franja; el texto va con el del tema. */
+
 .pastilla-texto { color: var(--texto); line-height: 1.4; }
 
+
+
 /*
+
   La que ofrece hacer algo lleva el acento en la franja, no el color del estado. Es la misma regla
+
   que seguía el bloque de versión nueva del inicio: el acento marca lo accionable. Con el color del
+
   estado, un aviso neutro quedaba con una franja gris que no se distinguía del borde.
+
 */
+
 .pastilla-con-accion { border-left-color: var(--acento); }
 
+
+
 /*
+
   El botón de los avisos que ofrecen hacer algo —actualizar, reiniciar—. Más bajo que un botón de
+
   pantalla: acá acompaña a un renglón de texto, no encabeza un formulario.
+
 */
+
 .pastilla-accion {
+
   flex: none;
+
   height: 28px;
+
   padding: 0 12px;
+
   font-size: 12.5px;
+
 }
+
+
 
 .pastilla-cerrar {
+
   flex: none;
+
   border: 0;
+
   background: transparent;
+
   color: var(--texto-2);
+
   cursor: pointer;
+
   font-size: 12px;
+
   line-height: 1;
+
   padding: 4px 6px;
+
   border-radius: 6px;
+
 }
+
+
 
 .pastilla-cerrar:hover { background: var(--boton-2-hover); color: var(--texto); }
+
 .pastilla-cerrar:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
 
+
+
 @keyframes entra-pastilla {
+
   from { opacity: 0; transform: translateY(6px); }
+
   to { opacity: 1; transform: none; }
+
 }
 
+
+
 @media (prefers-reduced-motion: reduce) {
+
   .pastilla { animation: none; }
+
 }
+
+
 
 /* ---------- Limpieza de disco ---------- */
 
+
+
 /*
+
   El total del disco en una sola barra. El acento marca lo accionable —lo elegido fuerte, lo que
+
   todavía se puede en el mismo color atenuado— y el resto son neutros: "ocupado" tiene que leerse
+
   como fondo, no como algo para mirar, porque es justamente lo que no se ofrece.
+
 */
+
 .barra-disco {
+
   display: flex;
+
   height: 22px;
+
   border-radius: 8px;
+
   overflow: hidden;
+
   border: 1px solid var(--borde-campo);
+
   background: var(--boton-2);
+
   margin-bottom: 10px;
+
 }
+
 .tramo-elegido { background: var(--acento); }
+
 .tramo-posible { background: var(--acento); opacity: .35; }
+
 .tramo-ocupado { background: var(--boton-2-hover); }
+
 .tramo-libre   { background: var(--fondo-campo); }
 
+
+
 .leyenda-disco {
+
   display: flex;
+
   flex-wrap: wrap;
+
   gap: 6px 20px;
+
   font-size: 13px;
+
   color: var(--texto-2);
+
   margin-bottom: 14px;
+
 }
+
 .leyenda-disco > span { display: flex; align-items: center; gap: 6px; }
+
 .leyenda-disco b { color: var(--texto); font-weight: 600; }
 
+
+
 .punto { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+
 /* El tramo libre es del color del campo: sin borde, el punto de la leyenda no se vería. */
+
 .punto.tramo-libre { border: 1px solid var(--borde-campo); }
+
 .punto.tramo-posible { opacity: .35; }
 
+
+
 .grilla-disco { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 18px; }
+
 .grilla-disco th {
+
   text-align: left;
+
   font-weight: 500;
+
   color: var(--texto-2);
+
   padding: 6px 8px;
+
   border-bottom: 1px solid var(--separador);
+
 }
+
 .grilla-disco td { padding: 8px; border-bottom: 1px solid var(--separador); vertical-align: top; }
+
 .grilla-disco tbody tr:hover td { background: var(--boton-2); }
+
 .grilla-disco tr.elegida td { background: var(--boton-2-hover); }
 
+
+
 /*
+
   El ícono que encabeza cada grupo. Es lo que antes decía una columna entera repitiendo el mismo
+
   valor en todas las filas del grupo.
 
+
+
   Los colores son los de estado y no los del tema: verde es "salió bien" también en las paletas
+
   azules, porque acá el color es significado y no identidad.
+
 */
+
 /*
+
   El encabezado plegable. Es un botón porque se puede accionar, pero tiene que leerse igual que el
+
   título que no se pliega: sin fondo, sin borde y con la misma tipografía.
+
 */
+
 .grupo-plegable {
+
   display: flex;
+
   align-items: center;
+
   gap: 8px;
+
   width: 100%;
+
   background: none;
+
   border: 0;
+
   padding: 0;
+
   cursor: pointer;
+
   text-align: left;
+
 }
+
 .grupo-plegable:hover { background: none; }
 
+
+
 .chevron { display: inline-flex; flex: none; transition: transform .12s ease; }
+
 .chevron svg { width: 14px; height: 14px; stroke: var(--texto-2); stroke-width: 1.6; fill: none; }
+
 .chevron:not(.cerrado) { transform: rotate(90deg); }
 
+
+
 /* El total de la sección, al final del renglón: resume sin obligar a desplegarla. */
+
 .detalle-grupo { margin-left: auto; font-weight: 400; color: var(--texto-2); }
 
+
+
 @media (prefers-reduced-motion: reduce) {
+
   .chevron { transition: none; }
+
 }
+
+
 
 .icono-grupo { display: inline-flex; flex: none; }
+
 .icono-grupo svg { width: 16px; height: 16px; stroke-width: 1.6; fill: none; }
+
 .icono-grupo.es-seguro svg { stroke: var(--exito); }
+
 .icono-grupo.es-con-criterio svg { stroke: var(--advertencia); }
 
+
+
 /* El detalle del plan dentro de la confirmación: qué entra y qué queda afuera, con su motivo. */
+
 .lista-plan { margin: 4px 0 10px; padding-left: 18px; }
+
 .lista-plan li { margin-bottom: 3px; }
 
+
+
 /* El detalle del ítem elegido, desplegado bajo su fila para no perder de vista cuál es. */
+
 .grilla-disco tr.detalle td { background: var(--boton-2); border-bottom: 1px solid var(--separador); }
+
 .grilla-disco tr.detalle p { margin: 0 0 6px; }
+
 .grilla-disco tr.detalle p:last-of-type { margin-bottom: 10px; }
+
 .grilla-disco tr.detalle .fila { margin: 0; }
 
+
+
 .col-tilde { width: 32px; }
+
 .col-tamano { width: 96px; text-align: right; white-space: nowrap; }
 
+
+
 /* La barra de arrastre sigue al tema: en oscuro, la de Windows se ve como un parche claro. */
+
 ::-webkit-scrollbar { width: 10px; height: 10px; }
+
 ::-webkit-scrollbar-track { background: transparent; }
+
 ::-webkit-scrollbar-thumb { background: var(--borde-campo); border: 2px solid var(--fondo-principal); border-radius: 6px; }
+
 ::-webkit-scrollbar-thumb:hover { background: var(--texto-2); }
 
+
+
 /*
+
   Una tarjeta que ocupa la fila entera. La usa el disco: la barra necesita ancho para que un tramo
+
   del 1 % se distinga, y con la fila completa entra ademas la leyenda.
+
 */
+
 .tarjeta-ancha { grid-column: 1 / -1; }
+
 .tarjeta-ancha .barra-disco { margin-top: 10px; }
+
 .tarjeta-ancha .leyenda-disco { margin-bottom: 4px; }
 
+
+
 /*
+
   Que se esta borrando ahora. Altura fija para que el bloque no salte de alto con cada nombre, y
+
   recortado porque algunas rutas son largas y lo unico que importa es que se vea que avanza.
+
 */
+
 .borrando-ahora {
+
   margin: 8px 0 0;
+
   min-height: 1.4em;
+
   overflow: hidden;
+
   text-overflow: ellipsis;
+
   white-space: nowrap;
+
 }
+
+
 
 /* La rueda adentro de un boton va separada de su texto y toma el color del boton. */
+
 .btn .girando {
+
   margin-right: 7px;
+
   border-color: currentColor;
+
   border-top-color: transparent;
+
   opacity: .8;
+
 }
+
+
 
 /* ------------------------------------------------------------------------------------------------
+
    Extensiones de Visual Studio
 
+
+
    Una ficha por extension, con la misma informacion que muestra el administrador de extensiones del
+
    propio Visual Studio: icono, nombre, version, para que sirve, y el estado con su accion al pie.
+
    Asi lo que se ve en DevTools y lo que se ve en el IDE se leen igual.
+
    ------------------------------------------------------------------------------------------------ */
+
 .extension {
+
   display: flex;
+
   gap: 14px;
+
   border: 1px solid var(--separador);
+
   background: var(--fondo-campo);
+
   padding: 14px 16px;
+
   margin-top: 10px;
+
   max-width: 1000px;
+
 }
+
 .extension-icono {
+
   flex: 0 0 auto;
+
   color: var(--texto-2);
+
   line-height: 0;
+
   margin-top: 2px;
+
 }
+
 .extension-icono svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
+
+
 /* min-width 0 para que el texto largo corte en vez de estirar la ficha. */
+
 .extension-cuerpo { flex: 1 1 auto; min-width: 0; }
 
+
+
 .extension-nombre {
+
   margin: 0;
+
   font-weight: 600;
+
   display: flex;
+
   align-items: baseline;
+
   gap: 8px;
+
 }
+
 .extension-version { font-size: 12px; font-weight: 400; color: var(--texto-2); }
+
 .extension-que { margin: 4px 0 0; font-size: 12px; color: var(--texto-2); line-height: 1.45; }
 
+
+
 /* El estado a la izquierda y la accion a la derecha, como en el administrador del IDE. */
+
 .extension-pie {
+
   display: flex;
+
   align-items: center;
+
   justify-content: space-between;
+
   gap: 12px;
+
   margin-top: 12px;
+
 }
+
 .extension-estado { font-size: 12px; color: var(--texto-2); }
 
 
+
+
+
 /* ------------------------------------------------------------------------------------------------
+
    Barra del entorno local
 
+
+
    La ventana flotante que gobierna tye. Vive en su propio proceso y en su propia ventana sin marco,
+
    pero usa este mismo archivo y estas mismas variables: es lo que hace que se vea como el resto de
+
    la aplicacion sin tener que repintar nada a mano.
 
+
+
    El alto de la ventana lo maneja el host de Windows Forms, que la agranda cuando se despliega el
+
    panel de abajo. Por eso aca no hay posiciones: solo flujo.
+
    ------------------------------------------------------------------------------------------------ */
 
+
+
 .barra {
+
   display: flex;
+
   align-items: center;
+
   gap: 14px;
+
   height: 66px;
+
   padding: 0 14px;
+
   box-sizing: border-box;
+
   background: var(--fondo-principal);
+
   color: var(--texto);
+
   font-family: "Segoe UI", system-ui, sans-serif;
+
   user-select: none;
+
 }
+
+
 
 /* Escondida contra un borde, la ventana se achica a una solapa y lo unico que se ve es la flecha
+
    hacia donde sale. La barra sigue montada y reaparece al pasar el mouse. */
+
 .barra-solapa {
+
   display: none;
+
   flex: 1;
+
   align-items: center;
+
   justify-content: center;
+
   background: var(--fondo-principal);
+
   color: var(--texto);
+
   font-size: 13px;
+
   user-select: none;
 
+
+
   /* El mismo padding lateral que la barra: con eso el icono cae en el mismo punto desplegada que
+
      en pestana, y al colapsar no se mueve. */
+
   padding: 0 14px;
+
   box-sizing: border-box;
+
   justify-content: flex-start;
+
 }
 
+
+
 /* Apoyada a la derecha, el icono va de ese lado en los dos estados: la zona de agarre se corre al
+
    final de la barra con `order` y la pestana alinea a la derecha. Si no, al colapsar el icono
+
    saltaria de una punta a la otra. */
+
 .shell.apoyo-derecha > .barra-solapa { justify-content: flex-end; }
+
 .shell.apoyo-derecha .barra-agarre { order: 99; }
+
 .shell.en-solapa > .barra,
+
 .shell.en-solapa > .barra-panel { display: none; }
+
 .barra-solapa .ico-bi { width: 18px; height: 18px; }
 
+
+
 /* Exactamente el mismo tamano y la misma caja que en la zona de agarre: el colapso tiene que
+
    percibirse como un cambio de color del icono, no como que ademas se achica.
 
+
+
    El `flex: none` no es de mas: la pestana es flex, y sin el el icono se encoge para entrar en el
+
    espacio que deja el padding. Era lo que lo hacia verse mas chico aunque midiera lo mismo. */
+
 .barra-solapa .ico-bi { width: 20px; height: 20px; margin: 0 1px; flex: none; }
 
+
+
 /* La pestana se despliega con un clic y se arrastra para moverla: el cursor de mover es el que
+
    describe las dos cosas, igual que en la zona de agarre de la barra. */
+
 .barra-solapa { cursor: move; }
+
+
 
 .shell.en-solapa > .barra-solapa { display: flex; }
 
+
+
 /* Los puntos de los que se agarra la barra para moverla. El host los reconoce por la clase y le
+
    dice a Windows que esa zona es la barra de titulo, asi el arrastre lo hace el sistema. */
+
 .barra-agarre {
+
   display: flex;
+
   align-items: center;
+
   justify-content: center;
+
   width: 22px;
+
   height: 22px;
+
   flex: none;
+
   cursor: move;
+
 }
+
+
 
 .barra-agarre .ico-bi { width: 20px; height: 20px; }
 
+
+
 /* El icono del entorno lleva el color del tema cuando el aspecto es claro, donde el acento
+
    contrasta bien contra el fondo; en los oscuros va blanco, porque el acento oscuro se apaga
+
    demasiado. Vale para los dos estados -barra y pestana-, que son el mismo icono.
 
+
+
    Los temas oscuros se reconocen por el sufijo del id, que es la convencion de ServicioDeTemas:
+
    `verde-esperanza` y `verde-esperanza-oscuro`. */
+
 .barra-agarre .ico-bi,
+
 .barra-solapa .ico-bi { color: var(--acento); }
 
+
+
 [data-tema$="-oscuro"] .barra-agarre .ico-bi,
+
 [data-tema$="-oscuro"] .barra-solapa .ico-bi { color: #fff; }
 
+
+
 .barra-luz {
+
   width: 11px;
+
   height: 11px;
+
   border-radius: 50%;
+
   flex: none;
+
   background: var(--advertencia);
+
 }
+
 .barra-luz.listo { background: var(--exito); }
+
 .barra-luz.sin-entorno { background: var(--texto-2); }
 
+
+
 /* En la lista de servicios el color es el estado: verde arriba, rojo abajo y amarillo mientras se
+
    esta haciendo algo con el. */
+
 .barra-luz.abajo { background: var(--error); }
 
+
+
 /* Servicios caídos (sin proceso y sin «ready»): rojo si no quedó ninguno arriba, naranja si se cayó alguno.
+
    Lo calcula BarraPagina.ClaseDeCaidos; el ícono de la solapa y la luz de la barra desplegada dicen lo mismo. */
+
 /* Va sobre el .ico-bi y con .shell adelante: el ícono tiene su color fijado (acento, o blanco en los temas oscuros) y
+
    sin esto el naranja o el rojo no se veían. Mismo color en la barra desplegada (agarre) y en la pestaña. */
+
 .shell .barra-solapa.todos-caidos .ico-bi,
+
 .shell .barra-agarre.todos-caidos .ico-bi { color: var(--error); }
+
 .shell .barra-solapa.alguno-caido .ico-bi,
+
 .shell .barra-agarre.alguno-caido .ico-bi { color: var(--advertencia); }
+
 .barra-luz.todos-caidos { background: var(--error); }
+
 .barra-luz.alguno-caido { background: var(--advertencia); }
+
 .barra-luz.enproceso { background: var(--advertencia); }
 
+
+
 /* El reinicio queda resaltado cuando la base configurada ya no es con la que se levanto: hace
+
    falta reiniciar para que los servicios la tomen, y conviene que se note sin leer nada. */
+
 .barra-accion.destacado { color: var(--advertencia); border-color: var(--advertencia); background: var(--boton-2); }
 
+
+
 /* Mientras se reinicia todo, los servicios caidos muestran una rueda en lugar del boton: estan
+
    volviendo solos. Es la misma rueda de la luz, en chico. */
+
 .barra-esperando {
+
   display: inline-flex;
+
   align-items: center;
+
   gap: 8px;
+
   min-width: 92px;
+
   font-size: 13px;
+
   color: var(--texto-2);
-}
-.barra-rueda {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  border-radius: 50%;
-  border: 2px solid var(--acento);
-  border-right-color: transparent;
-  animation: barra-girar .9s linear infinite;
+
 }
 
-/* Mientras arranca no hay nada que contar: lo que corresponde es mostrar que algo esta pasando. */
-.barra-luz.levantando {
-  background: transparent;
+.barra-rueda {
+
+  width: 12px;
+
+  height: 12px;
+
+  flex: none;
+
+  border-radius: 50%;
+
   border: 2px solid var(--acento);
+
   border-right-color: transparent;
+
   animation: barra-girar .9s linear infinite;
+
 }
+
+
+
+/* Mientras arranca no hay nada que contar: lo que corresponde es mostrar que algo esta pasando. */
+
+.barra-luz.levantando {
+
+  background: transparent;
+
+  border: 2px solid var(--acento);
+
+  border-right-color: transparent;
+
+  animation: barra-girar .9s linear infinite;
+
+}
+
+
 
 @keyframes barra-girar { to { transform: rotate(360deg); } }
 
+
+
 .barra-identidad {
+
   display: flex;
+
   flex-direction: column;
+
   justify-content: center;
+
   min-width: 150px;
+
   flex: 1 1 auto;
+
 }
+
 .barra-identidad strong { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .barra-identidad small { font-size: 12px; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .barra-identidad strong.listo { color: var(--exito); }
+
 .barra-identidad small.desfasada { color: var(--advertencia); }
+
+
 
 .barra-sep { width: 1px; height: 28px; background: var(--separador); flex: none; }
 
+
+
 .barra-acciones { display: flex; gap: 6px; flex: none; }
 
+
+
 .barra-accion {
+
   width: 38px;
+
   height: 38px;
+
   display: flex;
+
   align-items: center;
+
   justify-content: center;
+
   border: 1px solid var(--borde-campo);
+
   border-radius: 8px;
+
   background: transparent;
+
   color: var(--texto);
+
   font-family: "Segoe MDL2 Assets";
+
   font-size: 15px;
+
   cursor: pointer;
+
 }
+
 /* Los iconos de Bootstrap vienen en grilla de 16 y rellenos, al reves que los trazados a mano
+
    del resto de la aplicacion. Solo hay que darles tamano: el boton ya los centra. */
+
 .barra-accion .ico-bi { width: 16px; height: 16px; }
 
+
+
 .barra-accion:hover:not(:disabled) { background: var(--boton-2-hover); }
+
 .barra-accion:disabled { color: var(--texto-2); border-color: var(--separador); opacity: .5; cursor: default; }
+
 .barra-accion.frenar { color: var(--error); border-color: var(--error); }
+
 .barra-accion.frenar:disabled { color: var(--texto-2); border-color: var(--separador); }
 
+
+
 /* La base de datos: es un boton, porque se toca para cambiarla. */
+
 .barra-base {
+
   display: flex;
+
   align-items: center;
+
   gap: 8px;
+
   flex: 0 0 auto;
+
   max-width: 280px;
+
   padding: 6px 10px;
+
   border: 0;
+
   border-radius: 8px;
+
   background: transparent;
+
   color: var(--texto);
+
   font-family: inherit;
+
   font-size: 14px;
+
   cursor: pointer;
+
 }
+
 .barra-base:hover:not(:disabled) { background: var(--boton-2-hover); }
+
 .barra-base:disabled { cursor: default; }
+
 .barra-base span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .barra-base.desfasada { color: var(--advertencia); }
+
 .barra-base .ico { flex: none; width: 15px; height: 15px; color: var(--texto-2); }
+
 .barra-base.desfasada .ico { color: var(--advertencia); }
+
+
 
 .barra-derecha { display: flex; gap: 6px; margin-left: auto; flex: none; }
 
+
+
 /* ---------- El panel que cuelga de la barra ---------- */
 
+
+
 .barra-panel {
+
   border-top: 1px solid var(--separador);
+
   background: var(--fondo-principal);
+
   padding: 10px 14px 14px;
+
   max-height: 420px;
+
   overflow-y: auto;
+
 }
+
+
 
 .barra-fila {
+
   display: flex;
+
   align-items: center;
+
   gap: 12px;
+
   padding: 9px 4px;
+
   border-bottom: 1px solid var(--separador);
+
 }
+
 .barra-fila:last-child { border-bottom: 0; }
+
 .barra-fila .nombre { flex: 1; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 .barra-fila .puerto { font-size: 13px; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+
 .barra-fila .servidor { font-size: 13px; color: var(--texto-2); }
 
+
+
 .barra-fila button {
+
   min-width: 92px;
+
   padding: 6px 12px;
+
   border: 1px solid var(--borde-campo);
+
   border-radius: 8px;
+
   background: transparent;
+
   color: var(--texto);
+
   font-family: inherit;
+
   font-size: 13px;
+
   cursor: pointer;
+
 }
+
 .barra-fila button:hover:not(:disabled) { background: var(--boton-2-hover); }
+
 .barra-fila button:disabled { color: var(--texto-2); border-color: var(--separador); cursor: default; }
+
+
 
 .barra-vacio { font-size: 13px; color: var(--texto-2); padding: 10px 4px; }
 
+
+
 /* ---------- Cambiar la base desde la barra ---------- */
 
+
+
 .barra-conexion {
+
   display: flex;
+
   align-items: flex-end;
+
   gap: 12px;
+
   padding: 4px 4px 2px;
+
   flex-wrap: wrap;
+
 }
+
 .barra-conexion label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--texto-2); }
+
 .barra-conexion select {
+
   min-width: 220px;
+
   height: 34px;
+
   padding: 0 8px;
+
   border: 1px solid var(--borde-campo);
+
   border-radius: 8px;
+
   background: var(--fondo-campo);
+
   color: var(--texto);
+
   font-family: inherit;
+
   font-size: 14px;
+
 }
+
 .barra-conexion button {
+
   height: 34px;
+
   min-width: 110px;
+
   padding: 0 14px;
+
   border: 1px solid var(--acento);
+
   border-radius: 8px;
+
   background: var(--acento);
+
   color: #fff;
+
   font-family: inherit;
+
   font-size: 14px;
+
   cursor: pointer;
+
 }
+
 .barra-conexion button:disabled { background: var(--boton-2); border-color: var(--separador); color: var(--texto-2); cursor: default; }
+
 .barra-conexion .error { color: var(--error); font-size: 12px; width: 100%; }
 
+
+
 /* «Ejecutar ▶» al lado de un remedio del Selector: texto chico con el ícono de play, sin el peso de un botón. */
+
 .btn-ejecutar {
+
   display: inline-flex;
+
   align-items: center;
+
   gap: 5px;
+
   margin-left: 10px;
+
   padding: 2px 8px;
+
   border: 1px solid var(--borde-campo);
+
   border-radius: 6px;
+
   background: var(--boton-2);
+
   color: var(--texto);
+
   font: inherit;
+
   font-size: 12px;
+
   cursor: pointer;
+
 }
+
 .btn-ejecutar svg { width: 14px; height: 14px; fill: currentColor; }
+
 .btn-ejecutar:hover:not(:disabled) { background: var(--boton-2-hover); color: var(--acento); }
+
 .btn-ejecutar:disabled { opacity: .6; cursor: default; }
 
+
+
 /* Tooltip de todo lo que tiene `title` (lo dibuja app.js): el mismo aspecto que el de la navegación y los «?». */
+
 .tooltip-app {
+
   position: fixed;
+
   max-width: 360px;
+
   padding: 8px 12px;
+
   border-radius: 7px;
+
   background: var(--tooltip-fondo);
+
   color: #fff;
+
   font-size: 12.5px;
+
   line-height: 1.45;
+
   white-space: normal;
+
   text-transform: none;
+
   letter-spacing: normal;
+
   pointer-events: none;
+
   opacity: 0;
+
   transition: opacity .1s ease;
+
   z-index: 1000;
+
 }
+
 .tooltip-app.visible { opacity: 1; }
+
 @media (prefers-reduced-motion: reduce) { .tooltip-app { transition: none; } }
 
 .planes-de-actualizacion {
@@ -1711,3 +3208,194 @@ select.campo { padding: 0 8px; }
 @container (max-width: 420px) {
   .salto-campo-con-accion { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* ── Pruebas de pantalla ─────────────────────────────────────────────────────────────────────────
+   Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md. */
+.pruebas { display: flex; gap: 0; min-height: 0; height: 100%; }
+.pruebas-contenido { flex: 1; min-width: 380px; overflow: auto; padding-right: 14px; }
+.pruebas-divisor { width: 6px; cursor: col-resize; background: var(--separador); flex: none; border-radius: 3px; }
+.pruebas-divisor:hover { background: var(--acento); }
+.pruebas-panel { flex: none; width: 640px; min-width: 320px; display: flex; flex-direction: column; padding-left: 10px; }
+.pruebas-estado { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; color: var(--texto-2); margin-top: 6px; }
+.pruebas-estado b { color: var(--texto); font-weight: 500; }
+.pruebas-solapas { display: flex; gap: 4px; margin-top: 14px; border-bottom: 1px solid var(--separador); }
+.pruebas-solapas > button { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 7px 12px; color: var(--texto-2); cursor: pointer; font: inherit; font-size: 13px; }
+.pruebas-solapas > button.activa { color: var(--texto); border-bottom-color: var(--acento); font-weight: 600; }
+/* Switch, llave y ojo a la derecha de las solapas. La llave es una solapa más: subrayada como ellas cuando está elegida. */
+.pruebas-solapas-extra { display: flex; align-items: center; gap: 6px; margin-left: auto; padding-bottom: 2px; }
+.pruebas-solapas-extra .interruptor { margin-right: 2px; }
+.pruebas-solapas-extra .btn-icono.boton-llave.activa { border-radius: 0; box-shadow: inset 0 -2px 0 var(--acento); }
+.pruebas-solapas-extra .btn-icono.boton-panel-vivo { width: 30px; height: 28px; }
+.pruebas-solapas-extra .btn-icono.boton-panel-vivo svg { width: 18px; height: 18px; }
+.pruebas-tabla { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
+.pruebas-tabla th { text-align: left; font-weight: 500; color: var(--texto-2); padding: 5px 6px; border-bottom: 1px solid var(--separador); }
+.pruebas-tabla td { padding: 5px 6px; border-bottom: 1px solid var(--separador); vertical-align: top; }
+.pruebas-tabla tr.elegible { cursor: pointer; }
+.pruebas-tabla tr.elegible:hover td { background: var(--boton-2); }
+.pruebas-tabla tr.elegida td { background: var(--boton-2-hover); }
+.pruebas-arbol { margin-top: 10px; font-size: 12.5px; max-height: 52vh; overflow: auto; border: 1px solid var(--separador); padding: 6px 4px; }
+.pruebas-nodo { display: flex; gap: 8px; align-items: baseline; padding: 2px 6px; cursor: pointer; border-radius: 3px; }
+.pruebas-nodo:hover { background: var(--boton-2); }
+.pruebas-nodo.elegido { background: var(--boton-2-hover); }
+.pruebas-nodo .carpeta { font-weight: 500; }
+.pruebas-flecha { background: none; border: 0; padding: 0 2px; width: 16px; color: inherit; font: inherit; cursor: pointer; border-radius: 3px; }
+.pruebas-flecha:hover { background: var(--boton-2-hover); }
+.pruebas-nodo .resultado { margin-left: auto; font-size: 11.5px; white-space: nowrap; }
+/* Capturas de un caso (CarruselDeCapturas): miniaturas en el detalle y el carrusel en un diálogo con el estilo del lector. */
+.lector.carrusel-dialogo { top: 3vh; width: min(1400px, 96vw); max-height: 94vh; }
+.carrusel-dialogo .carrusel { padding: 10px 14px 12px; overflow: auto; }
+.carrusel-escenario { display: flex; align-items: center; gap: 6px; }
+.carrusel-escenario img { flex: 1; min-width: 0; max-height: calc(94vh - 240px); object-fit: contain; border: 1px solid var(--separador); cursor: zoom-in; }
+.carrusel-escenario img.falla { border-color: var(--error); }
+.carrusel-flecha { flex: none; width: 32px; height: 64px; background: none; border: 1px solid var(--separador); border-radius: 4px; color: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.carrusel-flecha:hover:not(:disabled) { background: var(--boton-2-hover); }
+.carrusel-flecha:disabled { opacity: .35; cursor: default; }
+.carrusel-pie { margin: 6px 38px 0; font-size: 11.5px; color: var(--texto-2); }
+.carrusel-motivo { margin: 4px 38px 0; font-size: 12px; color: var(--error); }
+.carrusel-miniaturas { display: flex; gap: 6px; margin-top: 8px; overflow-x: auto; padding-bottom: 6px; }
+.carrusel-miniatura { flex: none; padding: 0; background: none; border: 2px solid transparent; border-radius: 3px; cursor: pointer; opacity: .6; }
+.carrusel-miniatura img { display: block; width: 96px; border: 1px solid var(--separador); }
+.carrusel-miniatura.falla img { border-color: var(--error); }
+.carrusel-miniatura:hover, .carrusel-miniatura.actual { opacity: 1; }
+.carrusel-miniatura.actual { border-color: var(--acento); }
+.pruebas-revision td input.campo { min-width: 120px; }
+.panel-vivo { display: flex; flex-direction: column; height: 100%; min-height: 240px; }
+.panel-vivo-separado { height: 100vh; padding: 8px; box-sizing: border-box; background: var(--fondo-principal); }
+.panel-vivo-franja { display: flex; gap: 6px; align-items: center; padding-bottom: 6px; }
+.panel-vivo-titulo { flex: 1; min-width: 0; font-size: 12px; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel-vivo-franja .btn { padding: 0 9px; height: 26px; font-size: 12px; }
+.panel-vivo-pestania.activa { border-color: var(--acento); color: var(--acento); }
+.panel-vivo-franja .grupo-iconos .btn-icono { width: 30px; height: 26px; padding: 0; }
+.panel-vivo-franja .grupo-iconos .btn-icono.activo { color: var(--acento); }
+.panel-vivo-pantalla { flex: 1; min-height: 0; border: 1px solid var(--separador); background: var(--fondo-lateral); display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+.panel-vivo-pantalla img { width: 100%; height: 100%; object-fit: contain; }
+.panel-vivo-pantalla img:not([src]) { display: none; }
+.panel-vivo-vacio { position: absolute; font-size: 12.5px; color: var(--texto-2); padding: 0 20px; text-align: center; }
+
+/* Campo con ícono a la izquierda (input group): la lupa del filtro de casos de Pruebas de pantalla. */
+.grupo-campo { display: flex; align-items: stretch; width: 100%; border: 1px solid var(--borde-campo); border-radius: 6px; overflow: hidden; background: var(--fondo-campo); }
+.grupo-campo:focus-within { border-color: var(--acento); }
+.grupo-campo-icono { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; padding: 0; border: 0; border-right: 1px solid var(--borde-campo); background: var(--boton-2); color: var(--texto); cursor: pointer; }
+.grupo-campo-icono:hover { background: var(--boton-2-hover); color: var(--acento); }
+.grupo-campo-icono svg { width: 16px; height: 16px; fill: currentColor; }
+.grupo-campo .campo { border: 0; flex: 1; min-width: 0; }
+/* La lista flota debajo del campo, con el mismo ancho, sin correr lo que sigue. */
+.buscador { position: relative; flex: 1; min-width: 180px; }
+.buscador-lista { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 41; margin-top: 0; max-height: 52vh; background: var(--fondo-campo); border: 1px solid var(--borde-campo); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+
+/* Control manual del panel en vivo: el borde de acento dice que el mouse y el teclado van al browser de pruebas. */
+.panel-vivo-pantalla:focus { outline: 0; }
+.panel-vivo-pantalla.con-control { border: 2px solid var(--acento); cursor: default; }
+.panel-vivo-pantalla.con-control img { user-select: none; -webkit-user-drag: none; }
+.panel-vivo-aviso { margin: 0 0 6px; font-size: 12px; color: var(--acento); }
+
+/* Pruebas de pantalla: los tramos del camino del caso elegido, cada uno con su play. */
+.tramos { margin-top: 14px; }
+.tramo { display: grid; grid-template-columns: 28px 22px minmax(90px, auto) 70px 1fr; align-items: center; gap: 6px; padding: 3px 0; font-size: 13px; border-bottom: 1px solid var(--separador); }
+.tramo:last-of-type { border-bottom: 0; }
+.tramo .btn-icono:not(:disabled) { color: var(--acento); }
+.tramo-numero { color: var(--texto-2); text-align: right; }
+.tramo-graba, .tramo-estado { font-size: 12px; }
+.tramo-estado { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tramo-bloqueado .tramo-nombre, .tramo-bloqueado .tramo-numero { opacity: .55; }
+
+/* Estado de las pruebas: recuadro con el revisar incrustado arriba a la derecha y acciones chicas al lado de cada estado */
+.pruebas-estado { position: relative; align-items: center; border: 1px solid var(--separador); border-radius: 6px; padding: 8px 36px 8px 10px; }
+.pruebas-estado-revisar { position: absolute; top: 4px; right: 4px; height: 24px; width: 24px; }
+.pruebas-estado-revisar svg { width: 14px; height: 14px; }
+.pruebas-estado-revisar.revisando svg { animation: girar .9s linear infinite; }
+.estado-con-acciones { display: inline-flex; align-items: center; gap: 6px; }
+.grupo-iconos.chico .btn-icono { width: 26px; height: 22px; }
+.grupo-iconos.chico .btn-icono svg { width: 12px; height: 12px; }
+.btn.btn-chico { padding: 1px 8px; font-size: 11px; min-height: 0; height: 22px; line-height: 1; }
+.btn-enlace { background: none; border: 0; padding: 0; color: var(--acento); font-size: inherit; cursor: pointer; text-decoration: underline; }
+
+/* Interruptor (switch): un checkbox oculto con una pista y una perilla */
+.interruptor { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--texto); user-select: none; }
+.interruptor input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.interruptor-pista { position: relative; width: 32px; height: 18px; border-radius: 9px; background: var(--borde-campo); transition: background .15s ease; flex: none; }
+.interruptor-pista::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--fondo-campo); box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s ease; }
+.interruptor input:checked + .interruptor-pista { background: var(--acento); }
+.interruptor input:checked + .interruptor-pista::after { transform: translateX(14px); }
+.interruptor input:focus-visible + .interruptor-pista { outline: 2px solid var(--acento); outline-offset: 2px; }
+.icono-alerta { display: inline-flex; color: var(--error, #d13438); }
+.icono-alerta svg { width: 13px; height: 13px; fill: currentColor; }
+.btn-icono.boton-llave.estado-exito, .btn-icono.boton-llave.estado-exito:hover:not(:disabled) { color: var(--exito); }
+.btn-icono.boton-llave.estado-error, .btn-icono.boton-llave.estado-error:hover:not(:disabled) { color: var(--error); }
+/* Del alto del switch (su pista mide 18px), centrada con él (.acciones estira a sus hijos). */
+.btn-icono.boton-llave { align-self: center; width: 30px; height: 28px; margin-left: -4px; }
+.btn-icono.boton-llave svg { width: 20px; height: 20px; }
+/* El tramo que corre: la rueda en el lugar del play, del mismo ancho para que la fila no salte. */
+.tramo-girando { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; color: var(--acento); }
+/* Detalle de la instalación, desplegado desde el estado */
+.pruebas-instalacion { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--separador); border-radius: 6px; }
+.pruebas-instalacion .acciones { margin-top: 0; }
+/* Historial y fallas: lo de una fila se despliega justo debajo de ella, con sangría para que se lea como suyo. */
+.pruebas-tabla tr.fila-desplegada > td { padding: 4px 0 10px 18px; border-left: 2px solid var(--acento); background: transparent; cursor: default; }
+.pruebas-tabla tr.fila-desplegada .pruebas-tabla { margin-top: 0; }
+.detalle-resultado { padding: 4px 0 4px 4px; min-width: 0; }
+/* Historial y fallas: la grilla mide lo que la ventana; lo largo se parte o se desplaza adentro de su celda. */
+.pruebas-historial { table-layout: fixed; }
+.pruebas-historial td { overflow-wrap: anywhere; }
+/* Encabezado del detalle de un caso: el título a la izquierda y su grupo de íconos en el borde derecho. */
+.detalle-encabezado { display: flex; align-items: center; gap: 8px; }
+.detalle-encabezado .grupo { flex: 1; min-width: 0; }
+.detalle-encabezado .grupo-iconos { flex: none; margin-left: auto; }
+/* La falla de un caso: lo primero y lo más grande del detalle. */
+.detalle-falla { margin: 4px 0 10px; padding: 10px 12px; border-left: 3px solid var(--error); background: var(--fondo-campo); border-radius: 4px; }
+.detalle-falla-paso { margin: 0 0 4px; font-weight: 600; font-size: 13.5px; }
+.detalle-falla-motivo { margin: 0; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.salida.detalle-errores { max-height: 70vh; }
+.detalle-rotulo { margin: 14px 0 0; }
+.detalle-rotulo + .salida { margin-top: 4px; }
+/* Salida del front o de Seguridad: recuadro como el de estado, con el ojo para ocultarla arriba a la derecha. */
+.recuadro-salida { position: relative; margin-top: 8px; }
+.recuadro-salida .salida { margin-top: 0; padding-right: 36px; }
+.recuadro-salida-ocultar { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; }
+.recuadro-salida-ocultar svg { width: 14px; height: 14px; }
+.grupo-iconos.chico .btn-icono.activo { color: var(--acento); }
+
+/* Lector de Markdown de Pruebas de pantalla: la descripción completa de un caso (<caso>.md) y el COBERTURA.md de una carpeta. */
+.lector-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .35); }
+.lector { position: fixed; z-index: 61; top: 6vh; left: 50%; transform: translateX(-50%); width: min(960px, 92vw); max-height: 88vh; display: flex; flex-direction: column; background: var(--fondo-principal); color: var(--texto); border: 1px solid var(--separador); border-radius: 8px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); outline: none; }
+.lector-franja { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--separador); }
+.lector-franja .sub { color: var(--texto-2); font-size: 12px; }
+.lector-franja .grupo-iconos { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.lector-contenido { overflow: auto; padding: 6px 22px 20px; font-size: 13.5px; line-height: 1.55; }
+.lector-contenido h1 { font-size: 20px; margin: 14px 0 8px; }
+.lector-contenido h2 { font-size: 16.5px; margin: 20px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--separador); }
+.lector-contenido h3 { font-size: 14.5px; margin: 16px 0 4px; }
+.lector-contenido code { font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 12.5px; background: var(--fondo-lateral); padding: 1px 4px; border-radius: 3px; }
+.lector-contenido pre { background: var(--fondo-lateral); padding: 10px 12px; border-radius: 6px; overflow: auto; }
+.lector-contenido pre code { background: none; padding: 0; }
+.lector-contenido table { border-collapse: collapse; margin: 8px 0; font-size: 12.5px; }
+.lector-contenido th, .lector-contenido td { border: 1px solid var(--separador); padding: 4px 8px; vertical-align: top; text-align: left; }
+.lector-contenido th { background: var(--fondo-lateral); }
+.lector-contenido ul, .lector-contenido ol { padding-left: 22px; }
+.lector-contenido a { color: var(--acento); }
+/* El ícono que abre el lector va dentro del texto de la descripción: más chico que un botón de grupo. */
+.btn-icono.boton-descripcion { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 4px; vertical-align: middle; }
+.btn-icono.boton-descripcion svg { width: 15px; height: 15px; }
+
+/* Los casos de la carpeta elegida, desplegables debajo de "Elegido". */
+.casos-de-la-carpeta > summary { cursor: pointer; color: var(--texto-2); user-select: none; }
+.casos-de-la-carpeta > summary:hover { color: var(--texto); }
+.casos-de-la-carpeta ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 14px; display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; }
+.casos-de-la-carpeta li { line-height: 22px; }
+.casos-de-la-carpeta .btn-enlace { font-weight: 500; }
+.casos-de-la-carpeta .sub { color: var(--texto-2); margin-left: 4px; }
+.casos-de-la-carpeta li > input[type=checkbox] { margin: 0 6px 0 0; vertical-align: middle; }
+.casos-de-la-carpeta li.todos { border-bottom: 1px solid var(--separador); padding-bottom: 4px; }
+.casos-de-la-carpeta li.afuera { opacity: .55; }
+
+/* Registrar defecto desde una falla (Pruebas de pantalla): el formulario va en la misma ventana que el lector. */
+.formulario-defecto { padding-top: 10px; }
+.formulario-defecto label { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; font-weight: 600; }
+.formulario-defecto label .sub, .formulario-defecto label .estado-advertencia { font-weight: normal; font-size: 12px; }
+.formulario-defecto textarea.campo { height: auto; padding: 6px 10px; resize: vertical; font-weight: normal; }
+.formulario-defecto .formulario-fila { display: flex; gap: 8px; }
+.formulario-defecto .formulario-fila select { flex: 0 0 160px; }
+.formulario-defecto .formulario-opcion { display: flex; gap: 8px; align-items: flex-start; font-weight: normal; }
+.formulario-defecto .formulario-opcion .mono { word-break: break-all; }
+.formulario-defecto .formulario-fila { flex-wrap: wrap; }

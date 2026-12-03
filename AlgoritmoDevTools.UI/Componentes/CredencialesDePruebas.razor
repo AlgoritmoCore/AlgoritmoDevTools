@@ -1,0 +1,31 @@
+@*
+    Usuario, contraseña y grupo económico del login automático de Pruebas de pantalla. Va en Configuraciones y en la
+    pantalla de Pruebas de pantalla, al lado de Login.
+
+    Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.
+*@
+
+<TituloDeGrupo Texto="Login automático"
+               Ayuda="Usuario, contraseña y grupo económico de la app local. Se guardan cifrados con tu usuario de Windows en la base de DevTools (no en el repo ni en un archivo) y sirven sólo en esta máquina y con este usuario. Con ellos, las tandas y la grabación entran solas cuando no hay sesión. Se intenta una sola vez: el login bloquea el usuario después de varios intentos fallidos." />
+<div class="fila">
+    <input class="campo" placeholder="Usuario" autocomplete="off" value="@_usuario" @oninput="e => _usuario = e.Value?.ToString() ?? string.Empty" />
+    <input class="campo" type="password" autocomplete="new-password" placeholder="@(Estado.Hay ? "Escribí otra para cambiarla" : "Contraseña")" value="@_clave"
+           title="@(Estado.Hay ? "Contraseña guardada. Escribí otra para cambiarla." : null)"
+           @onfocus="AlEntrarALaClave" @onblur="AlSalirDeLaClave" @oninput="e => _clave = e.Value?.ToString() ?? string.Empty" />
+    <input class="campo" placeholder="Grupo económico" autocomplete="off" style="text-transform:uppercase" value="@_grupo" @oninput="e => _grupo = (e.Value?.ToString() ?? string.Empty).ToUpperInvariant()" />
+</div>
+<div class="acciones">
+    <button type="button" class="btn btn-secundario" disabled="@(string.IsNullOrWhiteSpace(_usuario) || string.IsNullOrEmpty(_clave) || string.IsNullOrWhiteSpace(_grupo))" @onclick="Guardar">Guardar</button>
+    @if (Estado.Hay)
+    {
+        <button type="button" class="btn btn-secundario" @onclick="Borrar">Borrar</button>
+    }
+</div>
+@if (Estado.Fallaron)
+{
+    <p class="linea-estado estado-error">El último login automático no entró: no se vuelve a intentar hasta que las guardes de nuevo.</p>
+}
+else if (!Estado.Hay)
+{
+    <p class="linea-estado estado-neutro">Sin credenciales: una tanda sin sesión abre una ventana de Edge para que entres vos.</p>
+}

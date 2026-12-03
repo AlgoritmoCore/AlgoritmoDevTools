@@ -1,0 +1,7 @@
+{
+  "json.schemas": [
+    { "fileMatch": [ "/Caminos/**/*.camino.json", "/Bloques/**/*.bloque.json" ], "url": "./esquemas/camino.schema.json" },
+    { "fileMatch": [ "/Casos/**/*.json" ], "url": "./esquemas/caso.schema.json" }
+  ],
+  "files.associations": { "*.camino.json": "jsonc", "*.bloque.json": "jsonc", "pruebas.json": "jsonc" }
+}

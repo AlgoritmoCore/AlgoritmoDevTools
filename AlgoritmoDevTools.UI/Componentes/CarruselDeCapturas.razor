@@ -1,0 +1,53 @@
+@*
+    Las capturas del registro de pasos de un caso en un diálogo con el carrusel (una grande, flechas, teclado y las
+    miniaturas abajo). En el detalle no se dibuja nada: lo abre el ícono de imágenes (AbrirDesdeLaFalla).
+
+    Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.
+*@
+@using AlgoritmoDevTools.Tools.PruebasUI.Motor
+@using AlgoritmoDevTools.UI.Paginas
+
+@if (_abierto && Capturas.Count > 0)
+{
+    var (entrada, captura) = Capturas[_indice];
+    <div class="lector-fondo" @onclick="Cerrar"></div>
+    <div class="lector carrusel-dialogo" role="dialog" aria-label="@Titulo" tabindex="-1" @ref="_dialogo" @onkeydown="Tecla">
+        <div class="lector-franja">
+            <b>@Titulo</b>
+            <span class="sub mono">@(_indice + 1) / @Capturas.Count</span>
+            <span class="grupo-iconos">
+                <button type="button" class="btn btn-icono" aria-label="Cerrar" title="Cerrar (Esc)" @onclick="Cerrar">✕</button>
+            </span>
+        </div>
+        <div class="carrusel">
+            <div class="carrusel-escenario">
+                <button type="button" class="carrusel-flecha" aria-label="Anterior" title="Anterior (←)"
+                        disabled="@(_indice == 0)" @onclick="() => Ir(_indice - 1)">‹</button>
+                <img class="@(EsFalla(entrada) ? "falla" : null)" src="@captura.Url" alt="@Pie(entrada, captura)"
+                     title="Clic para abrirla con el visor de imágenes" @onclick="() => Abrir(captura.Ruta)" />
+                <button type="button" class="carrusel-flecha" aria-label="Siguiente" title="Siguiente (→)"
+                        disabled="@(_indice == Capturas.Count - 1)" @onclick="() => Ir(_indice + 1)">›</button>
+            </div>
+            <div class="carrusel-pie">@Pie(entrada, captura)</div>
+            @if (EsFalla(entrada) && entrada.Motivo is { } motivo)
+            {
+                <p class="carrusel-motivo">@motivo</p>
+            }
+            @Miniaturas(_indice)
+        </div>
+    </div>
+}
+
+@code {
+    // La tira de miniaturas del diálogo: salta a esa captura.
+    private RenderFragment Miniaturas(int actual) =>
+        @<div class="carrusel-miniaturas">
+            @for (var i = 0; i < Capturas.Count; i++)
+            {
+                var n = i;
+                var (e, c) = Capturas[n];
+                <button type="button" class="carrusel-miniatura @(n == actual ? "actual" : null) @(EsFalla(e) ? "falla" : null)"
+                        title="@Pie(e, c)" @onclick="() => AbrirEn(n)"><img src="@c.Url" alt="" /></button>
+            }
+        </div>;
+}

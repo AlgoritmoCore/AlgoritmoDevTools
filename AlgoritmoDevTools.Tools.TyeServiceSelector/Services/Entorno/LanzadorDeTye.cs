@@ -142,10 +142,19 @@ public sealed class LanzadorDeTye
     public Process? Sumar(string servicio) =>
         AccionesDePerfil.SoportaTyeAdd() ? AbrirDevPs1(["tye", "add", servicio, .. Watch()]) : null;
 
-    // Con watch, tocar un archivo del proyecto reinicia ese servicio: la barra depende de eso.
-    // --watch, la forma que usa el equipo con tye; dev.ps1 también acepta -Watch. Con un dev.ps1 que no lo conoce no se
-    // pasa (lo rechazaría y no arrancaría nada).
-    private static string[] Watch() => AccionesDePerfil.SoportaWatch() ? ["--watch"] : [];
+    /// <summary>
+    /// Si el entorno se levanta (o se levantó) con <c>--watch</c>. Lo apaga el usuario en el Selector (<see cref="ConfiguracionDevTools.LevantarSinWatch"/>),
+    /// y no se pasa con un dev.ps1 que no lo conoce, porque lo rechazaría y no arrancaría nada.
+    /// </summary>
+    /// <remarks>
+    /// Sin watch, la barra no puede reiniciar ni subir servicios, porque las dos cosas tocan un archivo del proyecto
+    /// para que <c>dotnet watch</c> reinicie el proceso. Como la casilla no se puede cambiar con el entorno corriendo, el
+    /// valor guardado es el del entorno vivo, salvo que tye se haya levantado fuera de DevTools.
+    /// </remarks>
+    public static bool ConWatch => ConfiguracionDevTools.Compartida.LevantarSinWatch != true && AccionesDePerfil.SoportaWatch();
+
+    // --watch, la forma que usa el equipo con tye; dev.ps1 también acepta -Watch.
+    private static string[] Watch() => ConWatch ? ["--watch"] : [];
 
     private static Process? AbrirDevPs1(string[] argumentos)
     {

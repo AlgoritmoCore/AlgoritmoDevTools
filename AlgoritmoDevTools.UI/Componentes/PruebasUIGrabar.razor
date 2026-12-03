@@ -1,0 +1,132 @@
+@*
+    Grabar y revisar antes de guardar: qué pasos entran, qué valor es dato del caso y qué queda fijo, y qué se guarda
+    (camino nuevo y su caso, sólo un caso para un camino que ya existe, o sólo el camino).
+
+    Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.
+*@
+@using AlgoritmoDevTools.Tools.PruebasUI.Grabador
+@using AlgoritmoDevTools.Tools.PruebasUI.Lenguaje
+@using AlgoritmoDevTools.Tools.PruebasUI.Motor
+@using AlgoritmoDevTools.Tools.PruebasUI.Services
+
+<TituloDeGrupo Texto="Grabar" Ayuda="Se abre Edge con ventana en la app, con tu sesión. Lo que hagas se graba como pasos; la franja de abajo deja elegir elementos, verificar y nombrar pasos. Cerrá la ventana para terminar. Nada se escribe en el repo hasta Guardar." />
+
+@if (Servicio.Actividad == Actividad.Grabando)
+{
+    <p class="linea-estado estado-advertencia">@Servicio.DetalleDeActividad · @Servicio.PasosGrabados pasos.</p>
+    <div class="acciones">
+        <button type="button" class="btn btn-secundario" @onclick="Servicio.TerminarGrabacionAsync">Terminar la grabación</button>
+    </div>
+}
+else
+{
+    <div class="fila">
+        <input class="campo" placeholder="Nombre de la grabación (por ejemplo remito-venta)" value="@_nombre" @oninput="e => _nombre = e.Value?.ToString() ?? string.Empty" />
+        <button type="button" class="btn btn-primario" disabled="@(string.IsNullOrWhiteSpace(_nombre) || Servicio.Ocupado)" @onclick="Grabar">Grabar</button>
+    </div>
+}
+
+@if (_pendientes.Count > 0)
+{
+    <TituloDeGrupo Texto="Grabaciones sin guardar" Ayuda="Quedan en la base de DevTools hasta guardarlas en el repo o descartarlas." />
+    <table class="pruebas-tabla">
+        <tbody>
+            @foreach (var pendiente in _pendientes)
+            {
+                <tr class="elegible @(_grabacion?.Nombre == pendiente.Nombre ? "elegida" : "")" @onclick="() => Revisar(pendiente)">
+                    <td>@pendiente.Nombre</td>
+                    <td class="mono">@pendiente.Fecha.ToString("dd/MM HH:mm")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_grabacion is not null)
+{
+    <TituloDeGrupo Texto="@($"Revisar «{_grabacion.Nombre}»")" Ayuda="Destildá los pasos que sobran. Cada valor sale como dato del caso con el nombre que le pongas; marcalo fijo para que quede escrito en el camino." />
+    <table class="pruebas-tabla pruebas-revision">
+        <thead><tr><th></th><th>Paso</th><th>Selector</th><th>Valor</th><th>Dato del caso</th><th>Fijo</th></tr></thead>
+        <tbody>
+            @foreach (var paso in _pasos)
+            {
+                <tr>
+                    <td><input type="checkbox" @bind="paso.Incluir" /></td>
+                    <td>@paso.Accion@(paso.Paso.Texto("paso") is { } nombre ? $" · {nombre}" : "")</td>
+                    <td class="mono">@Selector(paso)</td>
+                    <td>@paso.Valor</td>
+                    <td>
+                        @if (paso.TieneValor)
+                        {
+                            <input class="campo mono" disabled="@paso.Fijo" value="@paso.Dato" @onchange="e => paso.Dato = e.Value?.ToString()" />
+                        }
+                    </td>
+                    <td>
+                        @if (paso.TieneValor)
+                        {
+                            <input type="checkbox" @bind="paso.Fijo" />
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="fila">
+        <label class="chk"><input type="radio" name="modo" checked="@(_modo == ModoDeGuardado.CaminoYCaso)" @onchange="() => _modo = ModoDeGuardado.CaminoYCaso" /><span>Camino nuevo y su caso</span></label>
+        <label class="chk"><input type="radio" name="modo" checked="@(_modo == ModoDeGuardado.SoloCaso)" @onchange="() => _modo = ModoDeGuardado.SoloCaso" /><span>Sólo un caso para un camino existente</span></label>
+        <label class="chk"><input type="radio" name="modo" checked="@(_modo == ModoDeGuardado.SoloCamino)" @onchange="() => _modo = ModoDeGuardado.SoloCamino" /><span>Sólo el camino</span></label>
+    </div>
+    <div class="fila">
+        @if (_modo == ModoDeGuardado.SoloCaso)
+        {
+            <select class="campo" @bind="_caminoExistente">
+                <option value="">Elegí el camino</option>
+                @foreach (var camino in _caminos)
+                {
+                    <option value="@camino">@camino</option>
+                }
+            </select>
+        }
+        else
+        {
+            <input class="campo" placeholder="Nombre del camino" @bind="_nombreDelCamino" />
+            <input class="campo mono" placeholder="Carpeta en Caminos\ (Dominio\UF)" @bind="_carpetaDelCamino" />
+        }
+    </div>
+    @if (_modo != ModoDeGuardado.SoloCamino)
+    {
+        <div class="fila">
+            <input class="campo" placeholder="Nombre del caso" @bind="_nombreDelCaso" />
+            <input class="campo mono" placeholder="Carpeta en Casos\ (_items\USER200177, ...\Base)" @bind="_carpetaDelCaso" />
+        </div>
+    }
+    <div class="acciones">
+        <button type="button" class="btn btn-primario" @onclick="Guardar">Guardar</button>
+        <button type="button" class="btn btn-secundario" @onclick="() => _confirmandoDescarte = true">Descartar</button>
+    </div>
+    @if (_confirmandoDescarte)
+    {
+        <div class="confirmacion">
+            <p>Se borra la grabación «@_grabacion.Nombre». No queda en ningún lado.</p>
+            <div class="acciones">
+                <button type="button" class="btn btn-primario" @onclick="Descartar">Descartar</button>
+                <button type="button" class="btn btn-secundario" @onclick="() => _confirmandoDescarte = false">Volver</button>
+            </div>
+        </div>
+    }
+}
+
+@if (_resultado is not null)
+{
+    <div class="metadatos">
+        @foreach (var archivo in _resultado.Archivos)
+        {
+            <span class="mono">@archivo</span>
+        }
+        @foreach (var aviso in _resultado.Avisos)
+        {
+            <span class="estado-advertencia">@aviso</span>
+        }
+    </div>
+}

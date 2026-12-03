@@ -1,0 +1,47 @@
+﻿@*
+    Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.
+*@
+@using AlgoritmoDevTools.Tools.PruebasUI.Services
+@using AlgoritmoDevTools.UI.Servicios
+
+<div class="panel-vivo @(Separado ? "panel-vivo-separado" : "")">
+    <div class="panel-vivo-franja">
+        <span class="panel-vivo-titulo" title="@Titulo">@Titulo</span>
+        @if (Servicio.Pestanias.Count > 1)
+        {
+            @for (var i = 0; i < Servicio.Pestanias.Count; i++)
+            {
+                var indice = i;
+                <button type="button" class="btn btn-secundario panel-vivo-pestania @(indice == Servicio.PestaniaDelPanel ? "activa" : "")"
+                        title="Pestaña @(indice + 1)" @onclick="() => ElegirPestania(indice)">@(indice + 1)</button>
+            }
+        }
+        <div class="grupo-iconos">
+            <button type="button" class="btn btn-icono" aria-label="Ocultar el panel"
+                    title="Esconde el panel. La prueba sigue igual: el browser de pruebas no tiene ventana." @onclick="Ventana.Ocultar">@((MarkupString)IconosSvg.Ocultar)</button>
+            <button type="button" class="btn btn-icono @(Separado ? "activo" : "")" aria-label="@(Separado ? "Acoplar el panel" : "Separar el panel")"
+                    title="@(Separado ? "Vuelve el panel al costado de la pantalla de Pruebas de pantalla." : "Lleva el panel a una ventana propia, por ejemplo a otro monitor.")"
+                    @onclick="AlternarSeparado">@((MarkupString)(Separado ? IconosSvg.PipLleno : IconosSvg.Pip))</button>
+            <button type="button" class="btn btn-icono @(Servicio.ConControl ? "activo" : "")" aria-label="@(Servicio.ConControl ? "Soltar el control" : "Tomar el control")"
+                    disabled="@(Servicio.Pestanias.Count == 0 && !Servicio.ConControl)"
+                    title="@(Servicio.ConControl ? "Devuelve el control: la tanda sigue desde el paso donde quedó." : "Usás vos el browser de pruebas desde el panel, con el mouse y el teclado. La tanda queda en pausa antes del paso siguiente hasta que sueltes el control.")"
+                    @onclick="AlternarControl">@((MarkupString)IconosSvg.Control)</button>
+            @if (Servicio.Actividad is Actividad.Corriendo or Actividad.Arrancando)
+            {
+                <button type="button" class="btn btn-icono" aria-label="Detener la tanda"
+                        title="Detiene la tanda. Un caso que estaba grabando puede quedar grabado sin el control posterior." @onclick="Detener">@((MarkupString)IconosSvg.Frenar)</button>
+            }
+        </div>
+    </div>
+    @if (Servicio.ConControl)
+    {
+        <p class="panel-vivo-aviso">Control manual: lo que hagas en la imagen va al browser de pruebas. La tanda está en pausa antes del paso siguiente.</p>
+    }
+    <div class="panel-vivo-pantalla @(Servicio.ConControl ? "con-control" : "")" @ref="_pantalla" tabindex="0" data-control="@(Servicio.ConControl ? "1" : "0")">
+        <img id="@_idImagen" alt="" />
+        @if (!_hayCuadro)
+        {
+            <p class="panel-vivo-vacio">@(Servicio.Pestanias.Count == 0 ? "El browser de pruebas no tiene ninguna pestaña abierta. Corré un caso para verlo acá." : "Esperando el primer cuadro...")</p>
+        }
+    </div>
+</div>

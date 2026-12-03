@@ -6,6 +6,7 @@ using AlgoritmoDevTools.Tools.DiskCleaner.Services.Detectores;
 using AlgoritmoDevTools.Tools.MarkdownConverter.Services;
 using AlgoritmoDevTools.Tools.ModelDriftChecker.Services;
 using AlgoritmoDevTools.Tools.TyeServiceSelector.Services;
+using AlgoritmoDevTools.Tools.PruebasUI.Services;
 using AlgoritmoDevTools.UI;
 using AlgoritmoDevTools.UI.Servicios;
 using Microsoft.AspNetCore.Components.WebView.WindowsForms;
@@ -72,6 +73,8 @@ public sealed class MainFormBlazor : Form
         // pantalla lo pisa. Lo que termina mientras hacias otra cosa necesita algo que no se borre
         // solo por haber cambiado de herramienta.
         servicios.AddSingleton<Avisos>();
+        // El panel en vivo de Pruebas de pantalla se separa en una ventana del Shell: la interfaz HTML no abre ventanas.
+        servicios.AddSingleton<IVentanaDelPanel>(sp => new VentanaDelPanel(this, sp.GetRequiredService<ServicioDePruebas>(), sp.GetRequiredService<RepositorioDePruebas>()));
 #if DEBUG
         // Habilita el clic derecho con "Inspeccionar", que es la única forma cómoda de depurar el
         // HTML. En Release queda fuera para que no aparezca en la máquina de nadie más.
@@ -85,6 +88,18 @@ public sealed class MainFormBlazor : Form
             Services = servicios.BuildServiceProvider()
         };
         vista.RootComponents.Add<Raiz>("#app");
+
+        // Lo que termina mientras el desarrollador está en otra herramienta (una tanda de Pruebas de pantalla) se avisa
+        // con una pastilla, que no se borra al cambiar de pantalla.
+        var pruebas = vista.Services.GetRequiredService<ServicioDePruebas>();
+        var avisos = vista.Services.GetRequiredService<Avisos>();
+        pruebas.Aviso += (texto, clase) =>
+        {
+            if (!pruebas.PantallaAbierta && texto.StartsWith("Terminó la tanda"))
+            {
+                avisos.Mostrar(texto, clase);
+            }
+        };
 
         Controls.Add(vista);
 
@@ -223,5 +238,11 @@ public sealed class MainFormBlazor : Form
         servicios.AddSingleton(new ArranqueDelWidget(Program.VerboWidget));
         servicios.AddSingleton(new ArranqueDeLaBarra(Program.VerboBarra));
         servicios.AddSingleton<ServicioDeActualizaciones>();
+
+        // Pruebas de pantalla: singleton porque el browser de pruebas y la tanda en curso viven mientras DevTools está
+        // abierto, aunque se cambie de herramienta. Referencia:
+        // AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.
+        servicios.AddSingleton(new RepositorioDePruebas(new ToolStorage("PruebasUI")));
+        servicios.AddSingleton<ServicioDePruebas>();
     }
 }

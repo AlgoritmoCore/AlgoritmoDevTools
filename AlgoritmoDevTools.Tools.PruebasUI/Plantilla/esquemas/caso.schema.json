@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "caso.schema.json",
+  "title": "Caso de PruebasUI",
+  "description": "Qué camino recorre y con qué datos. Los datos los declara el camino en su sección 'datos': DevTools valida el caso contra ella antes de abrir la app.",
+  "type": "object",
+  "properties": {
+    "items": { "type": "array", "items": { "type": "string", "pattern": "^(USER|BUG)#?\\d+$" }, "description": "Los items que lo pidieron (en los casos de la regresión)." },
+    "camino": { "type": "string" },
+    "descripcion": { "type": "string", "description": "Markdown. Primer párrafo: una oración (hasta 160 caracteres) con qué prueba y si graba; después, secciones ## con el detalle (datos y su saldo, qué graba, cómo se controla)." },
+    "cp": { "type": "array", "items": { "type": "string" } },
+    "repetible": { "type": "boolean", "description": "Sólo para caminos sin marcas graba: true si no graba ni consume pendientes o saldos que otro caso necesite. Con marcas en el camino no se usa: Sólo repetibles frena en la primera." },
+    "exclusivo": { "type": "boolean", "description": "Cambia datos por fuera del camino: con paralelo corre solo." },
+    "defectoConocido": { "type": "string", "pattern": "^DI-\\d{3}$" },
+    "datos": { "type": "object", "description": "En los textos, {hoy}, {hoy+3}, {hoy-1} y {corrida} se calculan al correr." },
+    "esperado": {
+      "type": "object",
+      "properties": {
+        "mensajeItem": { "type": "string" },
+        "mensaje": { "type": "string" },
+        "descarga": { "enum": [ "si", "no" ] },
+        "pdfContiene": { "type": "array", "items": { "type": "string" } },
+        "pdfNoContiene": { "type": "array", "items": { "type": "string" } },
+        "notificacionContiene": { "type": "array", "items": { "type": "string" } },
+        "notificacionNoContiene": { "type": "array", "items": { "type": "string" } },
+        "erroresPosteriores": { "enum": [ "registrar" ] },
+        "sqlContiene": { "type": "array", "items": { "type": "string" } },
+        "sqlNoContiene": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "required": [ "camino" ],
+  "additionalProperties": false
+}

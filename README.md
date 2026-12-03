@@ -59,6 +59,7 @@ Cada una tiene su documento de referencia, con sus reglas, sus decisiones y sus 
 | **Selector de Servicios (Tye)** | Qué microservicios levanta el entorno local | [referencia](AlgoritmoDevTools.Tools.TyeServiceSelector/README.referencia-tecnica-funcional-selector-de-servicios.md) |
 | **Convertidor a Markdown** | Documentos a Markdown para pasarle a un asistente | [referencia](AlgoritmoDevTools.Tools.MarkdownConverter/README.referencia-tecnica-funcional-convertidor-markdown.md) |
 | **Disk Cleaner** | Qué ocupa el disco, con qué riesgo tiene borrar cada cosa | [referencia](AlgoritmoDevTools.Tools.DiskCleaner/README.referencia-tecnica-funcional-limpieza-disco.md) |
+| **Pruebas de pantalla** | Graba, corre y muestra en vivo las pruebas de pantalla de SoftCereal (caminos y casos en JSON), sobre el Edge instalado sin ventana | [referencia](AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md) |
 
 Transversales:
 

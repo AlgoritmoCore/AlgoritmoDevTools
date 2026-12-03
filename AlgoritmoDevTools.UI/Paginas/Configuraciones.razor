@@ -175,6 +175,24 @@
             }
         }
 
+        else if (_seccion is Seccion.PruebasDePantalla)
+        {
+            <TituloDeGrupo Texto="Pruebas de pantalla"
+                           Ayuda="La carpeta de las pruebas (caminos, bloques, casos y defectos). Por defecto, .pruebas-ui dentro de la carpeta de repositorios; si no existe, la pantalla de Pruebas de pantalla la crea con su estructura." />
+
+            <div class="fila" style="margin-top:10px">
+                <input class="campo mono" readonly value="@Pruebas.CarpetaDelRepo" />
+                <button type="button" class="btn btn-secundario" @onclick="ElegirCarpetaDePruebas">Examinar...</button>
+            </div>
+
+            @if (!RepoDePruebasValido)
+            {
+                <p class="linea-estado estado-advertencia">Esa carpeta no tiene <span class="mono">Caminos\</span> y <span class="mono">Casos\</span>: no parece el repo de pruebas.</p>
+            }
+
+            <CredencialesDePruebas />
+        }
+
         else if (_seccion is Seccion.Inicio)
         {
             <TituloDeGrupo Texto="Inicio con Windows"

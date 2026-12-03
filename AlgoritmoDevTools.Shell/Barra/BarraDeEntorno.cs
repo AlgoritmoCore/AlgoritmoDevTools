@@ -453,7 +453,8 @@ public sealed class BarraDeEntorno : Form, IVentanaDeLaBarra
     {
         if (!IsHandleCreated || IsDisposed) return;
 
-        TopMost = true;
+        // Sin `TopMost = true`: el setter de WinForms llama a SetWindowPos sin SWP_NOACTIVATE y activa la barra, que le
+        // sacaba el foco cada 3 s a lo que se estuviera escribiendo en otra ventana. TopMost ya quedó en true al crearla.
         SetWindowPos(Handle, SiempreEncima, 0, 0, 0, 0, SinMover | SinRedimensionar | SinActivar);
     }
 
