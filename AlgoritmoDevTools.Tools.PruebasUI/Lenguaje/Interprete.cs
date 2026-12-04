@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
+using AlgoritmoDevTools.Tools.PruebasUI.Corrida;
 using AlgoritmoDevTools.Tools.PruebasUI.Motor;
 
 namespace AlgoritmoDevTools.Tools.PruebasUI.Lenguaje;
@@ -8,7 +9,8 @@ namespace AlgoritmoDevTools.Tools.PruebasUI.Lenguaje;
 /// Corre los pasos de un camino sobre la pestaña: resuelve las variables de cada paso con el ámbito del caso, lo anota
 /// en el registro y lo ejecuta con el <see cref="Actuador"/>. <c>si</c>, <c>repetir</c> y <c>usar</c> abren su propio
 /// ámbito; <c>hasta</c> corta el caso bien cuando llega al tramo que pide el caso, y <c>graba</c> también, pero sólo si
-/// la corrida frena antes de grabar («Sólo repetibles»).
+/// la corrida frena antes de grabar («Sólo repetibles»). Al empezar y al pasar cada marca corre los <c>"sql"</c> del caso
+/// para el tramo que sigue.
 /// </summary>
 /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.</remarks>
 public static class Interprete
@@ -20,6 +22,11 @@ public static class Interprete
         ejecucion.Saltando = ejecucion.Desde is not null;
         try
         {
+            if (ejecucion.Desde is null && !ejecucion.SqlAlEmpezarCorrido)
+            {
+                ejecucion.SqlAlEmpezarCorrido = true;
+                await SqlDelTramoAsync(SqlDeTramo.AntesDe(ejecucion.Caso, ejecucion.Camino, null), ambito, ejecucion, cancelacion);
+            }
             await PasosAsync(ejecucion.Camino.Pasos, ambito, ejecucion, cancelacion);
         }
         catch (HastaAlcanzado alcanzado)
@@ -35,6 +42,27 @@ public static class Interprete
         if (ejecucion.Saltando)
         {
             throw new InvalidOperationException($"No se encontró la marca «{ejecucion.Desde}» para seguir desde ella.");
+        }
+    }
+
+    /// <summary>
+    /// Corre los SQL de <c>inicio</c> y del primer tramo antes de abrir la app. Devuelve false si la corrida es «Sólo
+    /// repetibles» y había alguno: el caso termina bien ahí, sin correrlos (queda en <see cref="EjecucionDeCaso.FrenoAntesDeGrabar"/>).
+    /// </summary>
+    /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9e «SQL del incidente en los tramos».</remarks>
+    public static async Task<bool> SqlAlEmpezarAsync(EjecucionDeCaso ejecucion, CancellationToken cancelacion)
+    {
+        ejecucion.SqlAlEmpezarCorrido = true;
+        var ambito = ejecucion.Caso.Ambito(ejecucion.CorridaDelAmbito ?? ejecucion.Corrida, ejecucion.Camino);
+        try
+        {
+            await SqlDelTramoAsync(SqlDeTramo.AntesDe(ejecucion.Caso, ejecucion.Camino, null), ambito, ejecucion, cancelacion);
+            return true;
+        }
+        catch (FrenoAntesDeGrabar freno)
+        {
+            ejecucion.FrenoAntesDeGrabar = freno.QueGraba;
+            return false;
         }
     }
 
@@ -82,6 +110,11 @@ public static class Interprete
                     e.TramosPasados.Add(marca);
                 }
                 e.Saltando = !marca.Equals(e.Desde, StringComparison.OrdinalIgnoreCase);
+                if (!e.Saltando)
+                {
+                    // Los SQL de los tramos ya pasados no vuelven a correr; los del que sigue a la marca, sí.
+                    await SqlDelTramoAsync(SqlDeTramo.AntesDe(e.Caso, e.Camino, marca), ambito, e, cancelacion);
+                }
                 return;
             }
             if (accion != "usar")
@@ -152,6 +185,7 @@ public static class Interprete
                 {
                     e.TramosPasados.Add(tramo);
                 }
+                await SqlDelTramoAsync(SqlDeTramo.AntesDe(e.Caso, e.Camino, tramo), ambito, e, cancelacion);
                 return;
             case "graba":
                 // Punto de no retorno: lo que sigue graba. Con «Sólo repetibles» el caso termina acá, bien; si no, sigue.
@@ -436,12 +470,35 @@ public static class Interprete
         await EsperasDeLaApp.QuietoAsync(actuador, cancelacion);
     }
 
-    /// <summary>Corre un .sql (de la carpeta del caso o, si no está, de la del camino) y controla <c>contiene</c> / <c>noContiene</c>.</summary>
+    /// <summary>
+    /// Los SQL que el caso nombra para el tramo que empieza: cada uno es un paso propio del registro. Con «Sólo
+    /// repetibles» frena antes del primero, porque un SQL modifica la base igual que un alta.
+    /// </summary>
+    private static async Task SqlDelTramoAsync(IReadOnlyList<SqlDeTramo> entradas, Ambito ambito, EjecucionDeCaso e, CancellationToken cancelacion)
+    {
+        foreach (var sql in entradas)
+        {
+            if (e.FrenarAntesDeGrabar)
+            {
+                throw new FrenoAntesDeGrabar($"corre {sql.Archivo}");
+            }
+            e.Paso($"SQL antes de «{sql.Tramo}»: {sql.Archivo}");
+            var paso = new JsonObject
+            {
+                ["sql"] = sql.Archivo,
+                ["contiene"] = new JsonArray(sql.Contiene.Select(t => (JsonNode?)JsonValue.Create(t)).ToArray()),
+                ["noContiene"] = new JsonArray(sql.NoContiene.Select(t => (JsonNode?)JsonValue.Create(t)).ToArray()),
+            };
+            await RegistradoAsync("sql", paso, ambito, e, cancelacion);
+        }
+    }
+
+    /// <summary>Corre un .sql (<see cref="ArchivoSql"/>: del caso, del camino o del incidente) y controla <c>contiene</c> / <c>noContiene</c>.</summary>
     private static async Task SqlAsync(JsonObject paso, EjecucionDeCaso e, CancellationToken cancelacion)
     {
         var archivo = paso.Texto("sql")!;
-        var ruta = new[] { Path.Combine(e.Caso.Carpeta, archivo), Path.Combine(e.Camino.Carpeta, archivo) }.FirstOrDefault(File.Exists)
-            ?? throw new FallaDePaso($"No está el archivo {archivo} ni en la carpeta del caso ni en la del camino.");
+        var resolucion = ArchivoSql.Resolver(archivo, e.Caso.Carpeta, e.Camino.Carpeta, e.CarpetasDelIncidente);
+        var ruta = resolucion.Ruta ?? throw new FallaDePaso($"No se puede correr el SQL: {resolucion.Problema}.");
         var salida = await e.BaseLocal.CorrerArchivoAsync(ruta, cancelacion);
         await File.WriteAllTextAsync(Path.Combine(e.Carpeta, $"sql-{Path.GetFileNameWithoutExtension(archivo)}.txt"), salida, cancelacion);
         foreach (var texto in Lista(paso["contiene"]).Where(t => !salida.Contains(t)))

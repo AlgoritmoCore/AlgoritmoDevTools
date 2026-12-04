@@ -24,6 +24,9 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
     private readonly List<Pestania> _pestanias = [];
 
     private NavegadorDePruebas? _navegador;
+
+    // El puertoDeDepuracion de pruebas.json con que se lanzó _navegador.
+    private bool _lanzadoConPuerto;
     private CancellationTokenSource? _cancelacion;
     private TaskCompletionSource? _loginHecho;
 
@@ -43,7 +46,7 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
         Seguridad.Cambio += Notificar;
     }
 
-    /// <summary>«Actualizar Seguridad»: catálogo de autorización y permisos del usuario de las pruebas en la base local.</summary>
+    /// <summary>«Update database» y «Dar permisos»: catálogo de autorización y permisos del usuario de las pruebas en la base local.</summary>
     public ActualizadorDeSeguridad Seguridad { get; }
 
     /// <summary>El front de la app, levantado desde la pantalla (§4.10 del plan).</summary>
@@ -124,13 +127,20 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
         {
             if (_navegador is { Vivo: true })
             {
-                return _navegador;
+                // Si cambió puertoDeDepuracion desde que se lanzó, se relanza, siempre que nadie lo esté usando.
+                // Se compara con lo pedido y no con el transporte, porque un pipe que no respondió cae en puerto y se relanzaría siempre.
+                if (_lanzadoConPuerto == configuracion.Navegador.PuertoDeDepuracion || _pestanias.Count > 0 || _retenido is not null)
+                {
+                    return _navegador;
+                }
+                await CerrarNavegadorAsync();
             }
             var ejecutable = Ejecutable(configuracion)
                 ?? throw new InvalidOperationException("No hay Edge ni Chrome instalado: el browser de pruebas es uno de los dos.");
             var opciones = new OpcionesDeNavegador(ejecutable, Perfil, true, configuracion.Navegador.Viewport[0], configuracion.Navegador.Viewport[1],
                 PreferirPipe: !configuracion.Navegador.PuertoDeDepuracion);
             _navegador = await LanzadorDeNavegador.LanzarAsync(opciones, aviso => Aviso?.Invoke(aviso, "estado-advertencia"), cancelacion);
+            _lanzadoConPuerto = configuracion.Navegador.PuertoDeDepuracion;
             _pestanias.Clear();
             if (_sesion.Leer(configuracion.UrlBase) is { } sesion)
             {
@@ -454,16 +464,16 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
         {
             archivos = archivos.Where(a => !excluidos.Contains(a)).ToList();
         }
-        return Plan.Armar(archivos, catalogo, opciones.Tramo, opciones.SoloRepetibles);
+        return Plan.Armar(archivos, catalogo, opciones.Tramo, opciones.SoloRepetibles, configuracion.CarpetaDePlanes);
     }
 
-    /// <summary>Con marcas <c>graba</c> en su camino corre siempre (frena en la primera); sin marcas, sólo si es <c>repetible</c>.</summary>
+    /// <summary>Con marcas <c>graba</c> en su camino o con <c>"sql"</c> corre siempre (frena antes de grabar); si no, sólo si es <c>repetible</c>.</summary>
     private static bool CorreConSoloRepetibles(string archivo, CatalogoDeCaminos catalogo)
     {
         try
         {
             var caso = Caso.Leer(archivo);
-            return ZonaQueGraba.CorreConSoloRepetibles(catalogo.Caminos.GetValueOrDefault(caso.Camino), catalogo, caso.Repetible);
+            return ZonaQueGraba.CorreConSoloRepetibles(catalogo.Caminos.GetValueOrDefault(caso.Camino), catalogo, caso.Repetible, caso.Sql);
         }
         catch (Exception)
         {
@@ -886,6 +896,7 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
                 Defectos = Alertas.Registro(configuracion),
                 Desde = desde,
                 CorridaDelAmbito = desde is null ? null : siguiendo!.Corrida,
+                CarpetasDelIncidente = IncidenteDelCaso.Carpetas(caso, configuracion.CarpetaDePlanes),
             };
             var actual = ejecucion;
             ejecucion.PasoCambiado += nombre =>
@@ -904,6 +915,12 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
                 if (desde is not null)
                 {
                     ejecucion.Paso($"Seguir desde {desde}");
+                }
+                else if (!await Interprete.SqlAlEmpezarAsync(ejecucion, cancelacion))
+                {
+                    // «Sólo repetibles» con SQL en el primer tramo: termina bien sin correrlos ni abrir la app.
+                    Terminar(paso, enCurso, ejecucion, "OK", null, $"Frenó antes de grabar: {ejecucion.FrenoAntesDeGrabar}", pestania.Consola.Select(l => l.Texto), corrida, catalogo, inicio);
+                    break;
                 }
                 else if (!arrancada)
                 {

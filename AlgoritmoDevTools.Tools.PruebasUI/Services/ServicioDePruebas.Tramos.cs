@@ -201,7 +201,7 @@ public sealed partial class ServicioDePruebas
                 (null, { Resultado: "OK" }) => EstadoDelTramo.Cambio,
                 _ => EstadoDelTramo.Fallo,
             };
-            var graba = ZonaQueGraba.PuedeGrabar(camino, catalogo, hasta, caso.Repetible, porTramos: true);
+            var graba = ZonaQueGraba.PuedeGrabar(camino, catalogo, hasta, caso.Repetible, porTramos: true, sql: caso.Sql);
             tramos.Add(new TramoDelCaso(tramos.Count + 1, hasta, graba, estado, anteriorAprobado, ultimo, aprobacion));
             anteriorAprobado = estado == EstadoDelTramo.Aprobado;
         }

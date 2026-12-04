@@ -1,0 +1,105 @@
+@* Los tramos de un caso con su estado y su botón de correr. Lo usan el panel de detalle del caso y la grilla de casos.
+   Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md. *@
+@using AlgoritmoDevTools.Tools.PruebasUI.Services
+
+@if (_tramos.Count > 0)
+{
+<div class="lista-de-tramos">
+    @if (Servicio.DesdeDondeSigue(Archivo, null) is { } quedo)
+    {
+        <p class="linea-estado estado-neutro">
+            La pestaña quedó en «@quedo» (@Servicio.Retenido?.Fecha.ToString("HH:mm")): el próximo tramo sigue desde ahí.
+            <button type="button" class="btn-enlace" disabled="@Servicio.Ocupado" @onclick="Servicio.SoltarTramoRetenidoAsync">Cerrarla y empezar de cero</button>
+        </p>
+    }
+    @if (ConAcciones)
+    {
+        <div class="acciones">
+            <button type="button" class="btn btn-primario" disabled="@(Servicio.Ocupado || Bloqueado)"
+                    title="Corre todos los tramos uno tras otro en una sola pasada: cada marca que pasa queda aprobada y, si falla, se detiene en el tramo que falló."
+                    @onclick="() => _confirmandoTodos = true">Correr todos los tramos</button>
+            @if (_primeraMarca is not null)
+            {
+                <button type="button" class="btn btn-secundario" disabled="@(Servicio.Ocupado || Bloqueado)"
+                        title="Corre el caso entero desde el principio, como con «Sólo repetibles»: frena bien en la primera marca «graba» («@_primeraMarca»), sin grabar y sin pedir confirmación. Cada marca hasta que pasa queda aprobada."
+                        @onclick="CorrerLoRepetible">Correr lo repetible</button>
+            }
+        </div>
+        @if (_confirmandoTodos)
+        {
+            var sinGrabar = UltimoQueNoGraba();
+            <div class="confirmacion">
+                <p>Correr todos llega hasta el final y <b>graba de verdad</b> en tu base local@(sinGrabar is null ? "" : $". Hasta «{sinGrabar.Hasta}» no graba")</p>
+                <div class="acciones">
+                    <button type="button" class="btn btn-primario" @onclick="() => CorrerTramo(_tramos[^1], false)">Todos, grabando</button>
+                    @if (sinGrabar is not null)
+                    {
+                        <button type="button" class="btn btn-secundario" @onclick="() => CorrerTramo(sinGrabar, false)">Hasta «@sinGrabar.Hasta», sin grabar</button>
+                    }
+                    <button type="button" class="btn btn-secundario" @onclick="() => _confirmandoTodos = false">Cancelar</button>
+                </div>
+            </div>
+        }
+    }
+    @{ var tandaDeTramos = TandaDeTramos(); }
+    @foreach (var tramo in _tramos)
+    {
+        var (texto, clase) = TextoDelTramo(tramo);
+        var sigueDesde = Servicio.DesdeDondeSigue(Archivo, tramo.Hasta);
+        // Los que se vuelven a correr pierden su estado anterior: el spinner va en el que corre y los que siguen quedan en blanco.
+        var enLaTanda = tandaDeTramos is { } tandaDelTramo ? EnLaTanda(tramo, tandaDelTramo) : TramoEnLaTanda.Fuera;
+        <div class="tramo @(tramo.Habilitado ? "" : "tramo-bloqueado")">
+            @if (enLaTanda == TramoEnLaTanda.Corriendo)
+            {
+                <span class="tramo-girando" title="Corriendo hasta @NombreDelTramo(tramo)"><span class="girando" aria-hidden="true"></span></span>
+            }
+            else
+            {
+            <button type="button" class="btn btn-icono" aria-label="Correr hasta @NombreDelTramo(tramo)"
+                    disabled="@(!tramo.Habilitado || Servicio.Ocupado || Bloqueado)"
+                    title="@(!tramo.Habilitado ? "Se habilita cuando el tramo anterior pasa." : sigueDesde is null ? $"Corre el caso desde el principio hasta {NombreDelTramo(tramo)}." : $"Sigue desde «{sigueDesde}», en la pestaña que quedó ahí, hasta {NombreDelTramo(tramo)}.")"
+                    @onclick="() => PedirTramo(tramo)">@((MarkupString)IconosSvg.Correr)</button>
+            }
+            <span class="tramo-numero">@tramo.Numero.</span>
+            <span class="tramo-nombre mono">@NombreDelTramo(tramo)</span>
+            <span class="tramo-graba @(tramo.Graba ? "estado-advertencia" : "estado-neutro")">@(tramo.Graba ? "graba" : "no graba")</span>
+            @if (enLaTanda == TramoEnLaTanda.Corriendo)
+            {
+                <span class="tramo-estado estado-neutro">@(tandaDeTramos?.Caso?.Paso is { } pasoEnCurso ? $"corriendo · {pasoEnCurso}" : "arrancando")</span>
+            }
+            else if (enLaTanda == TramoEnLaTanda.Paso)
+            {
+                <span class="tramo-estado estado-exito">pasó</span>
+            }
+            else if (enLaTanda == TramoEnLaTanda.Pendiente)
+            {
+                <span class="tramo-estado"></span>
+            }
+            else
+            {
+                <span class="tramo-estado @clase" title="@tramo.Ultimo?.Motivo">@texto</span>
+            }
+        </div>
+    }
+    @if (_confirmandoTramo is { } pedido)
+    {
+        <div class="confirmacion">
+            <p>Correr hasta <b>@NombreDelTramo(pedido)</b> graba de verdad en tu base local@(pedido.Hasta is null || _sqlDelTramo.Count > 0 ? "" : ": el camino no lo declara entre los tramos que no graban"). ¿Correrlo igual?</p>
+            @if (_sqlDelTramo.Count > 0)
+            {
+                <p>Antes de sus tramos corren estos SQL:</p>
+                <ul class="mono">
+                    @foreach (var sql in _sqlDelTramo)
+                    {
+                        <li>@sql</li>
+                    }
+                </ul>
+            }
+            <div class="acciones">
+                <button type="button" class="btn btn-primario" @onclick="() => CorrerTramo(pedido)">Correr y grabar</button>
+                <button type="button" class="btn btn-secundario" @onclick="() => _confirmandoTramo = null">Cancelar</button>
+            </div>
+        </div>
+    }
+</div>
+}

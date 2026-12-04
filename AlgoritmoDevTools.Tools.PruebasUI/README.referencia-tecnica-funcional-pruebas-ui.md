@@ -45,10 +45,10 @@ Plan y decisiones: `.planes/DevTools/PruebasUI/PruebasUI - Pruebas de pantalla d
     Antes de eso compara el catálogo del código (`Algoritmo.Seguridad.Infrastructure/DataBases/Seeding/Autorizacion/CatalogoAutorizacion.json`)
     con el recurso `Autorizacion.Catalogo.json` que esa misma DLL trae incrustado, byte por byte y sin cargarla
     (`SeguridadLocal.RecursoIncrustado`, con `PEReader`). Si difieren queda **"sin compilar"** (`HayQueCompilar`), con
-    el triángulo de alerta y el motivo en el tooltip, y **sin** botón Actualizar. Cubre el caso que la comparación
+    el triángulo de alerta y el motivo en el tooltip, y «Update database» deshabilitado. Cubre el caso que la comparación
     build-contra-base no ve: el JSON cambió (una rama, un rebase) y el API que corre en Tye es de antes, así que build y
     base coinciden entre sí pero la app se cae al entrar. Arreglo: compilar `Algoritmo.Seguridad.API`, reiniciar
-    «seguridad» en Tye y recién después Actualizar. **No** publicar primero: el actualizador compila Infrastructure y
+    «seguridad» en Tye y recién después «Update database». **No** publicar primero: el actualizador compila Infrastructure y
     publicaría el catálogo nuevo mientras el API que corre sigue esperando el viejo; por eso `ActualizadorDeSeguridad`
     se niega en ese estado. Un build anterior a que existiera el recurso, o el repo sin el JSON, no se compara (no es un
     error). Cuando el login automático encuentra la app caída, el motivo suma «Puede ser Seguridad: …» si el catálogo
@@ -58,16 +58,27 @@ Plan y decisiones: `.planes/DevTools/PruebasUI/PruebasUI - Pruebas de pantalla d
     funcionalidad". Pasa con cada funcionalidad nueva del catálogo: los roles iniciales se arman **una sola vez por
     grupo** (`MANUAL_[Seguridad].zzzzz_AprovisionarRolesIniciales`) y el actualizador no repone permisos, ni siquiera al
     Administrador General, que por diseño "incluye todo".
-  - **Actualizar** (botón chico al lado de «Catálogo de Seguridad» cuando está desactualizado, o de «Permisos» cuando
-    faltan y el usuario tiene el Administrador General; no aparece si está al día). El detalle del problema («A SUADMIN
-    (ALGORITMO) le faltan N funcionalidades…») va en el tooltip del botón, el de la app que sale del `title`, no en una
-    línea roja aparte; al lado de «Permisos» hay un triángulo de alerta rojo con el mismo texto. Si el catálogo no coincide corre el actualizador habitual sólo para Seguridad
-    (`AlgoritmoCore/Utils/DataBase/Objects/31_MigrationsIncrementalAddUpdate.ps1 -Domain Seguridad`, ~6 min, salida en
-    `seguridad.log` de la carpeta de datos) y después concede al rol `ADMINISTRADOR_GENERAL` del usuario todas las
-    acciones activas que le falten, en una transacción. Antes de correr el actualizador compara su base (`-Help`, que lee
-    `Utils/DataBase/AlgDomainFunctions.psm1`) con `baseLocal` de `pruebas.json` y **no corre si difieren**: actualizaría
-    una base que las pruebas no usan. Si el usuario no tiene el Administrador General no concede nada: se asignan a mano
-    en Seguridad › Roles. No se puede cortar a mitad: no hay botón para detener el actualizador, a propósito.
+  - **Dos botones, siempre a la vista** (`ActualizadorDeSeguridad`, `BotonDeSeguridad` en la pantalla). Cada uno hace
+    una sola cosa; mientras corre uno, o una tanda, los dos quedan deshabilitados. La salida va a `seguridad.log` de la
+    carpeta de datos y se ve con el ojo. No se pueden cortar a mitad, a propósito.
+    - **«Update database»**, al lado de «Catálogo de Seguridad»: corre el actualizador habitual sólo para Seguridad
+      (`AlgoritmoCore/Utils/DataBase/Objects/31_MigrationsIncrementalAddUpdate.ps1 -Domain Seguridad`, ~6 min)
+      **aunque el catálogo ya coincida**: también hace falta por migraciones u objetos nuevos de Seguridad, que el
+      chequeo del catálogo no ve. Antes compara la base del actualizador (`-Help`, que lee
+      `Utils/DataBase/AlgDomainFunctions.psm1`) con `baseLocal` de `pruebas.json` y **no corre si difieren**:
+      actualizaría una base que las pruebas no usan. Deshabilitado con «sin compilar» (motivo en el tooltip).
+    - **«Dar permisos»**, al lado de «Permisos»: concede al rol `ADMINISTRADOR_GENERAL` del usuario del login automático
+      todas las acciones activas que le falten, en una transacción (`SeguridadLocal.ConcederAlAdministradorGeneralAsync`),
+      y después **descarta la sesión guardada** y cierra el browser de pruebas si nadie lo usa
+      (`ServicioDePruebas.DescartarSesionAsync`). Es lo que hace falta para que SUADMIN vea un punto de menú nuevo:
+      `CatalogoAutorizacion.json` crea la funcionalidad, sus acciones y la opción de menú, pero no la asigna a ningún rol,
+      y el menú se arma **al iniciar sesión**, así que con la sesión vieja no aparece aunque el permiso ya esté. La
+      próxima tanda vuelve a entrar con el login automático. Descarta la sesión aunque no haya concedido nada, por eso
+      sirve también con «Permisos: todos». Deshabilitado sin usuario guardado, con «sin compilar» o si el usuario no tiene
+      `ADMINISTRADOR_GENERAL` (esos permisos se asignan a mano en Seguridad › Roles). Un tramo retenido conserva su
+      pestaña con la sesión de antes.
+    - Orden con una funcionalidad nueva: compilar `Algoritmo.Seguridad.API` y reiniciar «seguridad» en Tye, «Update
+      database» (publica el catálogo con la funcionalidad) y «Dar permisos».
 - **Historial** en la base de la herramienta (SQLite), con "qué cambió desde el último OK" y exportación a
   `historial.jsonl` en el formato de `_pruebas-ui`. En la solapa, el clic en una corrida despliega sus casos justo
   debajo de la fila, y el clic en un caso despliega ahí mismo lo que pasó. Otro clic lo cierra (`DetalleDelResultado`
@@ -138,23 +149,28 @@ Plan y decisiones: `.planes/DevTools/PruebasUI/PruebasUI - Pruebas de pantalla d
 | `Motor/RegistroDePasos.cs` | `registro.json` y capturas por paso |
 | `Lenguaje/Camino.cs`, `CatalogoDeCaminos.cs` | Modelo y validación de caminos y bloques |
 | `Lenguaje/Plantillas.cs` | `{dato}`, `{item.campo}`, `{esperado.x}`, `{hoy±n}`, `{corrida}` |
-| `Lenguaje/ValidadorDeCaso.cs` | El caso contra la sección `datos` del camino |
+| `Lenguaje/ValidadorDeCaso.cs` | El caso contra la sección `datos` del camino y sus `sql` (§ 9e) |
 | `Lenguaje/Interprete.cs` | Corre los pasos |
-| `Lenguaje/ZonaQueGraba.cs` | Las marcas `graba` sin correr: si un caso puede grabar antes de su `hasta` (§ 9c) |
+| `Lenguaje/ZonaQueGraba.cs` | Las marcas `graba` sin correr: si un caso puede grabar antes de su `hasta` (§ 9c), también por sus `sql` (§ 9e) |
+| `Lenguaje/ArchivoSql.cs` | Dónde está un .sql: caso, carpetas de arriba hasta la del item, camino o carpeta del incidente; repetidos y deploys del catálogo (§ 9e) |
 | `Lenguaje/AccionesNativas.cs` | Las acciones compiladas en DevTools |
 | `Corrida/*` | `Caso`, `Efectos`, `Plan`, `BuscadorDeCasos`, `Versiones`, `Alertas`, `BaseLocal`, `ConfiguracionDePruebas` |
+| `Corrida/IncidenteDelCaso.cs`, `Corrida/SqlDeTramo.cs` | Las carpetas de `.planes` del caso y los `sql` que corre antes de cada tramo (§ 9e) |
 | `Corrida/RegistroDeDefectos.cs` | Registrar un defecto desde una falla: la propuesta (carpeta, texto que lo delata) y el .md con el próximo número (§ 9d) |
 | `Lenguaje/RodeosDeDefectos.cs` | «Crear rodeo»: el paso que falló, buscado en el camino y sus bloques, y el `siDefecto` agregado sin reformatear el archivo (§ 9d) |
 | `Services/RepositorioDePruebas.cs` | SQLite: `PREFERENCIAS`, `SESION`, `CORRIDAS`, `RESULTADOS`, `GRABACIONES` |
 | `Services/SesionDePruebas.cs` | Sesión y credenciales cifradas con DPAPI, restauración, `/bff/session` |
 | `Services/ServicioDePruebas.LoginAutomatico.cs` | Login automático con las credenciales guardadas, un solo intento |
 | `Services/FrontDeLaApp.cs` | Levantar, reiniciar y detener el front (`dotnet run`), `front.log`, propio o ajeno |
-| `Corrida/SeguridadLocal.cs`, `Services/ActualizadorDeSeguridad.cs` | Catálogo de Seguridad y permisos del usuario en la base local; botón Actualizar Seguridad |
+| `Corrida/SeguridadLocal.cs`, `Services/ActualizadorDeSeguridad.cs` | Catálogo de Seguridad y permisos del usuario en la base local; botones «Update database» y «Dar permisos» |
 | `Services/ServicioDePruebas.Tramos.cs` | Correr por tramos: estado de cada tramo del caso (aprobado, falló, cambió) y cuál se habilita |
 | `Services/ServicioDePruebas.cs` (+ `.Grabador.cs`) | La herramienta en marcha: browser, tanda, login, grabación, panel |
 | `Services/ChequeoDeInstalacion.cs` | El punto Instalación del estado, la huella de los requisitos y los problemas del repo |
 | `Grabador/grabador.js`, `Grabador/Grabacion.cs` | Script de grabación; revisión y escritura en el repo |
 | `AlgoritmoDevTools.UI/Paginas/PruebasUIPagina.razor(.cs)` | La pantalla |
+| `AlgoritmoDevTools.UI/Componentes/GrillaDeCasos.razor(.cs)` | La grilla de lo elegido: subcarpetas (item › fases) › casos › tramos, checks y correr por fila (§ 9f) |
+| `AlgoritmoDevTools.UI/Componentes/ListaDeTramos.razor(.cs)` | Los tramos de un caso con su estado y correr hasta cada uno: en el detalle del caso y en la grilla (§ 9f) |
+| `Corrida/OrdenNatural.cs`, `Corrida/ResumenDeCasos.cs` | Orden del árbol y la grilla (`Fase2` antes que `Fase10`) y el resumen de la fila de un grupo (§ 9f) |
 | `AlgoritmoDevTools.UI/Componentes/PanelEnVivo.razor(.cs)`, `PruebasUIGrabar.razor(.cs)` | Panel en vivo (grupo de íconos: Ocultar, PiP y, mientras corre, Detener) y sección Grabar |
 | `AlgoritmoDevTools.UI/Componentes/CarruselDeCapturas.razor(.cs)` | Carrusel de las capturas de un caso en Historial y fallas |
 | `AlgoritmoDevTools.UI/Servicios/IVentanaDelPanel.cs`, `AlgoritmoDevTools.Shell/VentanaDelPanel.cs`, `AlgoritmoDevTools.UI/RaizDelPanel.razor` | El panel separado en una ventana del Shell |
@@ -187,7 +203,10 @@ Plan y decisiones: `.planes/DevTools/PruebasUI/PruebasUI - Pruebas de pantalla d
     respuestas ≥ 400 y las navegaciones. Conviene que el script no anote cabeceras, cookies ni cuerpos.
   - *Se aplica al lanzar el browser*: el modo (pipe o puerto) se elige al abrir Edge. Como el browser se cierra al
     final de cada tanda, el cambio toma efecto en la tanda siguiente. Si quedó un tramo retenido, recién toma efecto
-    cuando ese tramo se suelta.
+    cuando ese tramo se suelta. El browser que abren el login o Instalación › Revisar no se cierra solo: si el valor
+    cambió desde que se lanzó y no tiene pestañas en uso, `ServicioDePruebas.NavegadorAsync` lo cierra y lo relanza
+    (compara con lo pedido al lanzar, `_lanzadoConPuerto`, no con el transporte: un pipe que no respondió cae en puerto
+    y se relanzaría siempre). Antes de eso, Instalación seguía marcando «CDP · revisar» con el valor ya en `false`.
   - Al terminar el diagnóstico, **volver a `false`**. `.pruebas-ui` es un repo: no commitear `pruebas.json` con `true`.
 - **Vida**: arranca al primer uso y, al terminar cada tanda, se limpia y se cierra (ver «El localStorage es del origen
   donde quedó la app»). Login y grabación lo cierran para abrir Edge con ventana. Se cierra con `Browser.close`; si no responde, `Kill(entireProcessTree)` sobre su propio proceso. El que
@@ -251,7 +270,7 @@ declarado, un tipo que no coincide o una opción fuera de `valores`.
 
 `esperar: quieto` (y las acciones nativas que esperan quietud) espera que no haya spinner de Syncfusion **y** que la barra de estado del pie (`AlgGeneralLoader`, `.alg-general-loader.has-message`) no muestre «Procesando…» ni otro mensaje de actividad, las dos cosas sostenidas 700 ms porque el «Procesando…» aparece a los 500 ms de empezar el trabajo. El spinner se deja de mirar al tope del paso (15 s, o su `timeoutMs`), porque algunas pantallas lo dejan girando. La barra se espera hasta 120 s, porque el `GetEntidad` del alta CVT tarda unos 30 s. Sin la barra, el alta CVT daba quieta la pantalla con la operación todavía inicializándose, y la Cuenta seguía deshabilitada. **No volver a mirar sólo el spinner.**
 | `verificar` | visible, oculto, habilitado, deshabilitado, texto, contieneTexto, valor, cantidad, url; reintenta 5 s; `no` |
-| `captura`, `sql` | Captura con nombre; .sql de la carpeta del caso o del camino con `contiene` / `noContiene` |
+| `captura`, `sql` | Captura con nombre; .sql de la carpeta del caso (o las de arriba hasta la del item), del camino o del incidente (§ 9e) con `contiene` / `noContiene` |
 | `paso` | Nombre del tramo (va solo o junto con una acción) |
 | `si` / `sino` | Sobre un dato (opcional que falta = falso), `visible`/`oculto`, `valor` de un campo (`es`/`contiene`), `igual` [a, b]; `no` niega |
 | `repetir` + `como` | Una vez por elemento de una lista |
@@ -627,7 +646,7 @@ y el caso termina en lo que llegue primero.
   de la cabecera está antes, aunque al borrar la cabecera ya existe.
 - `PuedeGrabar`: con marcas en el camino lo dicen ellas y **se ignoran** `repetible` y `tramosQueNoGraban`; sin marcas,
   lo de antes (no `repetible`, o un tramo fuera de `tramosQueNoGraban`).
-- `CorreConSoloRepetibles`: con marcas, el caso corre siempre (frena en la primera); sin marcas, sólo si es `repetible`.
+- `CorreConSoloRepetibles`: con marcas o con `sql` (§ 9e), el caso corre siempre (frena en la primera); si no, sólo si es `repetible`.
   Lo usan `Planear` y la lista de casos de la carpeta, así coinciden.
 - `Plan.Armar(..., soloRepetibles: true)` deja `Graba` en falso para todos: ninguno pide confirmación.
 
@@ -739,6 +758,138 @@ los tramos ya aprobados.
   posición en el archivo.
 
 **Sin verificar contra SoftCereal:** que elegir la opción en blanco del combo Tipo Flete grabe `null` como «<Todos>».
+
+## 9e · SQL del incidente en los tramos
+
+**El problema.** Las US y los BUG dejan en `.planes\<NRO> - <Título>\` los SQL que hacen falta para probar: permisos,
+seeds, configuración. Se corrían a mano antes de probar y nada los ligaba con los casos. Ahora el caso los nombra, cada
+uno atado a un tramo, y PruebasUI los corre cuando la corrida llega a ese tramo.
+
+**Forma** (raíz del caso, `Corrida/SqlDeTramo.cs`, `Caso.Sql`):
+
+```json
+"sql": [
+  { "tramo": "inicio", "archivo": "permiso-suadmin-imputacion-fletes-a-cobrar-por-producto.sql" },
+  { "tramo": "Confirmar la factura", "archivo": "verificar-pendientes.sql", "contiene": ["PENDIENTE"] }
+]
+```
+
+- `tramo`: `inicio` (antes de abrir la app) o el nombre de una marca `hasta` del camino o de sus bloques. El SQL corre
+  **antes de los pasos de ese tramo**: justo después de pasar la marca anterior en `Camino.TramosEnOrden`, o al empezar si
+  es el primero.
+- `archivo`: nombre del `.sql` o ruta relativa. `contiene` / `noContiene` como en el paso `sql`.
+- Varias entradas del mismo tramo corren en el orden de la lista; al empezar, las de `inicio` van primero.
+
+**Dónde se busca** (`Lenguaje/ArchivoSql.Resolver`), en este orden: la carpeta del caso, sus carpetas de arriba hasta
+la del item inclusive (`ArchivoSql.CarpetasDeArriba`: `_items\USER198207\Fase2\` → `_items\USER198207\`, gana la más
+cercana; fuera de una carpeta de item no sube), la del camino y la del incidente con subcarpetas. Un nombre con carpeta (`seeds\x.sql`) se toma tal cual; uno suelto se busca en todas las
+subcarpetas del incidente, y si aparece dos veces es un error que nombra las dos rutas. El mismo resolvedor lo usa el
+paso `sql` de los caminos, así un `.sql` del incidente anda igual en el caso y en el camino.
+
+**El incidente** (`Corrida/IncidenteDelCaso.cs`): el de la carpeta del caso (`Casos\_items\USER198207\`, por
+`Caso.ItemDe`); fuera de una, los de `items`. Para cada número, todas las carpetas `<planes>\<NRO> - *`: hoy
+`BUG197187` y `USER189518` tienen dos. La carpeta de planes sale de `planes` en `pruebas.json` (por defecto
+`..\.planes`, `ConfiguracionDePruebas.CarpetaDePlanes`). Va aparte de `repos` para que `Versiones.DeLosRepos` no anote
+el estado git de `.planes` en cada resultado.
+
+**Antes de abrir la app** (`ValidadorDeCaso.ValidarSql`, con el mismo mensaje que los datos mal puestos):
+- el tramo es `inicio` o está en el camino; si no, el error lista los válidos, `inicio` incluido;
+- la marca que abre el tramo se pasa sin mirar la pantalla (`Interprete.SePuedeSeguirDesde`: no está en un `si` ni en
+  un `repetir`), porque si no, no se sabe si ni cuántas veces corre;
+- el archivo se encuentra una sola vez y no es un `*.Autorizacion.*.deploy.sql`: esos los publica «Update
+  database» de Seguridad comparando el build con la base, y correrlos aparte puede pisar esa publicación.
+
+**Al correr** (`Interprete`):
+- `SqlAlEmpezarAsync` corre los de `inicio` y los del primer tramo **antes de abrir la app** (o de preparar la pestaña
+  para el caso siguiente). `CorrerAsync` los corre si nadie lo hizo antes (`EjecucionDeCaso.SqlAlEmpezarCorrido`).
+- Al pasar cada marca `hasta` que no es la pedida, corren los del tramo siguiente (`SqlDeTramo.AntesDe`). Pasada la
+  marca del `hasta` del caso no corre nada: el caso ya terminó.
+- Siguiendo desde una marca, los de los tramos ya pasados no corren; los del tramo que sigue a la marca, sí.
+- Cada uno es un paso propio del registro: tipo `sql`, nombre `SQL antes de «<tramo>»: <archivo>`. Deja
+  `sql-<nombre>.txt` en la carpeta del resultado. Si `sqlcmd` falla o un `contiene` no aparece, el caso falla en ese paso
+  con el texto de la salida.
+- Corren **cada vez** que se llega al tramo: no se recuerda qué corrió. Los scripts tienen que poder correrse más de una
+  vez (`IF NOT EXISTS`, `MERGE`).
+
+**Cuenta como que graba.** Un SQL de preparación modifica la base igual que un alta:
+- `ZonaQueGraba.PuedeGrabar(..., sql)` da true si la corrida alcanza alguno (`SqlDeTramo.Alcanzadas`: los de `inicio` y
+  los de los tramos hasta el `hasta`, inclusive), aunque el caso sea `repetible` o el camino no tenga marcas.
+- `Plan.Paso.Sql` trae los que van a correr; la confirmación de la pantalla los lista uno por uno con su tramo, para que
+  un borrado nombrado por error se vea antes de correr nada.
+- Con «Sólo repetibles» el caso corre siempre (`CorreConSoloRepetibles(..., sql)`) y frena antes del primer SQL con
+  «Frenó antes de grabar: corre <archivo>». Si el primero es de `inicio`, termina bien sin correr nada ni abrir la app.
+- `Efectos.De` lo deja correr solo: el SQL toca datos que el camino no declara.
+
+**No hace:**
+- No lee el `(plan).md` ni corre SQL que el caso no nombra: en la carpeta del incidente conviven preparación,
+  diagnóstico, verificación y borrado, y sólo quien arma el caso sabe cuáles hacen falta y cuándo.
+- No tiene tramo `fin`: para controlar lo que grabó está `esperado`, o un SQL en el tramo siguiente.
+- No deshace lo que hizo el SQL ni corre contra otra base que `baseLocal`.
+- Un permiso cambiado a mitad del camino no se ve en una sesión de la app ya abierta: los permisos van en `inicio`.
+
+La skill `caso-prueba` propone los `sql` cuando la carpeta del item tiene SQL de preparación, y no los agrega sin
+confirmar.
+
+**Tests:** `IncidenteDelCasoTest` y `SqlDelIncidenteTest` (resolvedor, lectura, `AntesDe`, `Alcanzadas`, validación,
+`ZonaQueGraba` y el plan). La ejecución en el intérprete no tiene test propio: necesita `sqlcmd` y la base.
+
+## 9f · Casos por fase y grilla agrupada
+
+Un item se desarrolla por fases y cada fase deja sus casos. **Convención** (la sigue la skill `caso-prueba`):
+
+```text
+Casos\_items\USER198207\
+  COBERTURA.md                 ← lo común del item (pantalla, rama, camino, base) y el orden entre fases
+  Fase1\COBERTURA.md, f1-*.json, f1-*.sql
+  Fase2\COBERTURA.md, f2-*.json, f2-*.sql
+```
+
+**El código no reconoce «Fase»: agrupa por carpetas**, se llamen como se llamen. Todo lo de abajo ya andaba con
+subcarpetas y no cambió (verificado al implementarlo):
+
+- `BuscadorDeCasos.Buscar` corre una carpeta con sus subcarpetas: pedir `USER198207` trae todas las fases.
+- `Caso.ItemDe` toma la última carpeta que se llama como un item: un caso en `Fase2\` sigue siendo de USER198207 y su
+  incidente en `.planes` se sigue encontrando.
+- La corrida se ordena por **nombre de archivo**, no por carpeta (`BuscadorDeCasos.Todos`): los prefijos `f1-`, `f2-`
+  mandan el orden y respetan dependencias como `f2-5` → `f2-3a`/`f2-3b`. **No** ordenar la corrida por carpeta.
+- El historial reconoce cada caso por su nombre: mover un caso de carpeta no pierde sus resultados. Por eso dos casos
+  no pueden llamarse igual en carpetas distintas (`BuscadorDeCasos.Repetidos`).
+- Cada carpeta muestra su `COBERTURA.md` (`DocumentosDeCasos.DeLaCarpeta`).
+
+**Lo que se agregó:**
+
+- **Orden natural** (`Corrida/OrdenNatural.cs`) en `NodoDeCasos.Armar`: el árbol y la grilla muestran `Fase2` antes
+  que `Fase10`. Es sólo para mostrar.
+- **`.sql` en las carpetas de arriba** hasta la del item (§ 9e): un `.sql` común a dos fases va en la carpeta del item.
+- **`GrillaDeCasos`** reemplaza la lista plana que aparecía al elegir una carpeta. Aparece con **cualquier** carpeta
+  y con «Todos» (la regresión, sin las carpetas `_*`), pero no con un caso, que sigue abriendo su panel de detalle.
+  - Filas: las subcarpetas de lo elegido como grupos (a cualquier profundidad), los casos y, al abrir un caso, sus
+    tramos (`ListaDeTramos`, sin «Correr todos los tramos»). Grupos abiertos y casos cerrados al elegir; los tramos se
+    leen al abrir el caso.
+  - Columnas: caso (con «graba» / «frena antes de grabar», «camino borrador», «no se puede correr», la breve y el
+    ícono de la descripción), camino, CP, último resultado y el botón de correr.
+  - Grupo: su `COBERTURA.md` y el resumen de `ResumenDeCasos` («5 casos · 3 OK · 1 falló · 1 sin correr · 2 graban»;
+    «cortados o con defecto» junta `CORTADO` y `DEFECTO`).
+  - **Checks**: los destildados quedan afuera de Correr y del plan (`_excluidos` de la página y
+    `OpcionesDeCorrida.Excluidos`). El de un grupo tilda o destilda todo lo de adentro y queda «a medias» con mezcla:
+    `indeterminate` es una propiedad, no un atributo, así que la grilla escribe `data-parcial` y
+    `devtools.sincronizarParciales` (`wwwroot/app.js`) la pone después de cada dibujado. Se recuerdan **sólo mientras la
+    pantalla está abierta**: guardarlos dejaría una fase afuera sin que se note días después.
+  - **Correr por fila**: el botón de un grupo corre esa carpeta menos sus destildados; el de un caso, ese caso entero
+    (aunque esté destildado); el de un tramo, hasta ese tramo. Usan `PedirCorrer(pedido)` / `Correr(pedido)` de la
+    página **sin cambiar lo elegido**, con la misma confirmación de grabar y de SQL, que ahora nombra lo que va a correr.
+    Los excluidos se calculan para el pedido de la fila (`ExcluidosDe`), no para lo elegido.
+- **`ListaDeTramos`** es la lista de tramos que estaba en la página, movida tal cual: el panel de detalle la usa con
+  `ConAcciones` y la grilla sin ellas. Cada instancia lleva su propia confirmación y su tramo pedido; se vuelve a leer
+  cuando cambia el archivo o cuando la página vuelve a leer los casos (`Version` = la referencia de `_ultimos`, que se
+  rearma en cada lectura). Se suscribe a `ServicioDePruebas.Cambio` porque sus parámetros son simples y la página no la
+  redibujaría sola mientras corre una tanda.
+
+**Tests:** `OrdenNaturalTest`, `ResumenDeCasosTest` y los de carpetas de arriba en `SqlDelIncidenteTest`. La grilla y
+`ListaDeTramos` no tienen test (no hay proyecto de tests de la UI): se prueban en pantalla.
+
+Esta sección debe actualizarse si cambia la convención de carpetas, el orden de búsqueda de `.sql` o el comportamiento
+de la grilla.
 
 ## 10 · Piezas relacionadas
 

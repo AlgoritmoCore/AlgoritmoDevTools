@@ -1,0 +1,103 @@
+@* La grilla de los casos de lo elegido: subcarpetas (una US, sus fases) › casos › tramos, con checks y correr por fila.
+   Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md. *@
+@using AlgoritmoDevTools.Tools.PruebasUI.Corrida
+
+<div class="grilla-casos" role="treegrid" aria-label="Casos de lo elegido">
+    <div class="gfila encabezado" role="row">
+        <span></span><span>Caso</span><span>Camino</span><span>CP</span><span>Último</span><span></span>
+    </div>
+    @foreach (var fila in Filas())
+    {
+        var sangria = $"padding-left:{fila.Nivel * 18}px";
+        if (fila.EsGrupo)
+        {
+            var carpeta = fila.Nodo;
+            var estado = EstadoDelGrupo(fila.Casos);
+            var cerrado = _cerrados.Contains(carpeta.Ruta);
+            <div class="gfila grupo" role="row" aria-expanded="@(cerrado ? "false" : "true")">
+                <span>
+                    <input type="checkbox" checked="@(estado == Tildado.Todos)" data-parcial="@(estado == Tildado.Algunos ? "true" : "false")"
+                           aria-label="Tildar @carpeta.Nombre" title="Tildado corre con lo elegido; destildado queda afuera."
+                           @onchange="() => AlAlternar.InvokeAsync(Archivos(fila.Casos))" />
+                </span>
+                <span class="gnombre" style="@sangria">
+                    <button type="button" class="pruebas-flecha" aria-label="@(cerrado ? "Abrir" : "Cerrar") @carpeta.Nombre" @onclick="() => AlternarGrupo(carpeta.Ruta)">@(cerrado ? "▸" : "▾")</button>
+                    <b>@carpeta.Nombre</b>
+                    @if (carpeta.Documento is { } documento)
+                    {
+                        <button type="button" class="btn btn-icono boton-descripcion" aria-label="Ver @Path.GetFileName(documento)" title="Ver @Path.GetFileName(documento), con formato."
+                                @onclick="() => AlLeer.InvokeAsync((carpeta.Nombre, documento, null))">@((MarkupString)IconosSvg.Descripcion)</button>
+                    }
+                    <span class="sub">@Resumen(fila.Casos)</span>
+                </span>
+                <span></span><span></span><span></span>
+                <span>
+                    <button type="button" class="btn btn-icono" aria-label="Correr @carpeta.Nombre"
+                            disabled="@(Servicio.Ocupado || estado == Tildado.Ninguno)"
+                            title="@(estado == Tildado.Ninguno ? "No hay ningún caso tildado." : $"Corre {carpeta.Nombre}, menos los destildados.")"
+                            @onclick="() => AlCorrer.InvokeAsync(carpeta.Ruta)">@((MarkupString)IconosSvg.Correr)</button>
+                </span>
+            </div>
+        }
+        else
+        {
+            var caso = fila.Nodo;
+            var archivo = caso.Archivo;
+            var afuera = archivo is not null && Excluidos.Contains(archivo);
+            var abierto = archivo is not null && _casosAbiertos.Contains(archivo);
+            <div class="gfila caso @(afuera ? "afuera" : null)" role="row" aria-expanded="@(abierto ? "true" : "false")">
+                <span>
+                    @if (archivo is not null)
+                    {
+                        <input type="checkbox" checked="@(!afuera)" aria-label="Tildar @caso.Nombre" title="Tildado corre con lo elegido; destildado queda afuera."
+                               @onchange="() => AlAlternar.InvokeAsync(new[] { archivo })" />
+                    }
+                </span>
+                <span class="gnombre" style="@sangria">
+                    @if (archivo is not null)
+                    {
+                        <button type="button" class="pruebas-flecha" aria-label="@(abierto ? "Ocultar" : "Ver") los tramos de @caso.Nombre" @onclick="() => AlternarCaso(archivo)">@(abierto ? "▾" : "▸")</button>
+                    }
+                    <button type="button" class="btn-enlace" title="Abrir el detalle del caso" @onclick="() => AlElegirCaso.InvokeAsync(caso)">@caso.Nombre</button>
+                    @if (caso.Graba)
+                    {
+                        <span class="estado-advertencia" title="@caso.Grabacion(SoloRepetibles)">@(SoloRepetibles && caso.MarcaGraba is not null ? "frena antes de grabar" : "graba")</span>
+                    }
+                    @if (caso.CaminoBorrador)
+                    {
+                        <span class="estado-advertencia" title="Su camino es un borrador armado desde el código.">camino borrador</span>
+                    }
+                    @if (caso.Problema is not null)
+                    {
+                        <span class="estado-error" title="@caso.Problema">no se puede correr</span>
+                    }
+                    @if (caso.Descripcion is { } descripcion)
+                    {
+                        <span class="sub" title="@DocumentosDeCasos.Breve(descripcion)">@DocumentosDeCasos.Breve(descripcion)</span>
+                        @if (DocumentosDeCasos.HayMasQueLaBreve(descripcion))
+                        {
+                            <button type="button" class="btn btn-icono boton-descripcion" aria-label="Ver la descripción completa de @caso.Nombre" title="Ver la descripción completa, con formato."
+                                    @onclick="() => AlLeer.InvokeAsync((caso.Nombre, null, descripcion))">@((MarkupString)IconosSvg.Descripcion)</button>
+                        }
+                    }
+                </span>
+                <span class="mono gcorto" title="@caso.Camino">@caso.Camino</span>
+                <span class="gcorto" title="@caso.Cp">@caso.Cp</span>
+                <span class="resultado gcorto @PruebasUIPagina.ClaseDe(caso.Ultimo?.Resultado)" title="@caso.Ultimo?.Motivo">@PruebasUIPagina.DescribirUltimo(caso.Ultimo)</span>
+                <span>
+                    <button type="button" class="btn btn-icono" aria-label="Correr @caso.Nombre"
+                            disabled="@(Servicio.Ocupado || caso.Problema is not null)"
+                            title="Corre sólo este caso, entero, sin cambiar lo elegido."
+                            @onclick="() => AlCorrer.InvokeAsync(caso.Pedido)">@((MarkupString)IconosSvg.Correr)</button>
+                </span>
+            </div>
+            if (abierto && archivo is not null)
+            {
+                <div class="gtramos" style="padding-left:@(30 + (fila.Nivel + 1) * 18)px">
+                    <ListaDeTramos Archivo="@archivo" Pedido="@caso.Pedido" Bloqueado="@(caso.Problema is not null)"
+                                   Lento="Lento" Aislado="Aislado" Version="Version" AlTerminar="AlTerminarTramos" />
+                </div>
+            }
+        }
+    }
+</div>

@@ -7,13 +7,14 @@ namespace AlgoritmoDevTools.Tools.PruebasUI.Lenguaje;
 /// <summary>
 /// Valida un caso contra la sección <c>datos</c> de su camino antes de abrir la app: un dato obligatorio que falta, uno
 /// que el camino no declara (casi siempre un error de tipeo), el tipo, una opción fuera de su lista, un <c>hasta</c> que
-/// el camino no tiene, o un camino de un motor más nuevo.
+/// el camino no tiene, un camino de un motor más nuevo, o un <c>"sql"</c> con un tramo o un archivo que no se encuentran.
 /// </summary>
 /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.</remarks>
 public static class ValidadorDeCaso
 {
     /// <summary>Los problemas del caso; vacío si se puede correr.</summary>
-    public static List<string> Validar(Caso caso, CatalogoDeCaminos catalogo)
+    /// <param name="carpetaDePlanes">Donde buscar la carpeta del incidente para los <c>"sql"</c> del caso; null no busca ahí.</param>
+    public static List<string> Validar(Caso caso, CatalogoDeCaminos catalogo, string? carpetaDePlanes = null)
     {
         var problemas = new List<string>();
         if (string.IsNullOrWhiteSpace(caso.Camino))
@@ -39,7 +40,48 @@ public static class ValidadorDeCaso
         {
             problemas.Add($"pide \"hasta\": \"{hasta}\" y el camino \"{camino.Nombre}\" no tiene ese tramo ({(camino.Tramos.Count == 0 ? "no tiene ninguno" : string.Join(", ", camino.Tramos))})");
         }
+
+        ValidarSql(caso, camino, catalogo, carpetaDePlanes, problemas);
         return problemas;
+    }
+
+    /// <summary>
+    /// Cada <c>"sql"</c> del caso: el tramo existe, la marca que lo abre se pasa sin mirar la pantalla (no está en un
+    /// <c>si</c> ni en un <c>repetir</c>) y el archivo se encuentra una sola vez.
+    /// </summary>
+    /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9e «SQL del incidente en los tramos».</remarks>
+    private static void ValidarSql(Caso caso, Camino camino, CatalogoDeCaminos catalogo, string? carpetaDePlanes, List<string> problemas)
+    {
+        if (caso.Sql.Count == 0)
+        {
+            return;
+        }
+        IReadOnlyList<string> carpetasDelIncidente = carpetaDePlanes is null ? [] : IncidenteDelCaso.Carpetas(caso, carpetaDePlanes);
+        foreach (var sql in caso.Sql)
+        {
+            if (string.IsNullOrWhiteSpace(sql.Archivo) || string.IsNullOrWhiteSpace(sql.Tramo))
+            {
+                problemas.Add("cada entrada de \"sql\" lleva \"tramo\" y \"archivo\"");
+                continue;
+            }
+            if (!sql.EsDeInicio)
+            {
+                var indice = camino.TramosEnOrden.FindIndex(t => t.Equals(sql.Tramo, StringComparison.OrdinalIgnoreCase));
+                if (indice < 0)
+                {
+                    problemas.Add($"el SQL {sql.Archivo} va en el tramo \"{sql.Tramo}\" y el camino \"{camino.Nombre}\" no lo tiene ({string.Join(", ", camino.TramosEnOrden.Prepend(SqlDeTramo.Inicio))})");
+                    continue;
+                }
+                if (indice > 0 && camino.TramosEnOrden[indice - 1] is var anterior && !Interprete.SePuedeSeguirDesde(camino, catalogo, anterior))
+                {
+                    problemas.Add($"el SQL {sql.Archivo} va en el tramo \"{sql.Tramo}\", que empieza en la marca \"{anterior}\", y esa marca está dentro de un si o un repetir: no se sabe cuándo se pasa");
+                }
+            }
+            if (ArchivoSql.Resolver(sql.Archivo, caso.Carpeta, camino.Carpeta, carpetasDelIncidente).Problema is { } problema)
+            {
+                problemas.Add($"el SQL del tramo \"{sql.Tramo}\": {problema}");
+            }
+        }
     }
 
     private static void ValidarObjeto(JsonObject datos, IReadOnlyDictionary<string, DefinicionDeDato> definiciones, string donde, string prefijo, List<string> problemas)

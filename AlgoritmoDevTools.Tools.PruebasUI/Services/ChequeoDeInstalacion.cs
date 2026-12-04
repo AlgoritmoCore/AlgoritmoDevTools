@@ -104,7 +104,9 @@ public static class ChequeoDeInstalacion
             {
                 var (salidaBloqueada, transporte) = await SalidaBloqueadaAsync(servicio, configuracion, cancelacion);
                 chequeos.Add(new("Salida a internet", salidaBloqueada, salidaBloqueada ? "Bloqueada: example.com no resuelve." : "example.com respondió: la salida no está bloqueada."));
-                chequeos.Add(new("CDP", transporte == "pipe", transporte == "pipe" ? "Por pipe: sin puerto abierto." : $"Por {transporte}: abierto sólo mientras vive el browser de pruebas."));
+                chequeos.Add(new("CDP", transporte == "pipe", transporte == "pipe" ? "Por pipe: sin puerto abierto."
+                    : configuracion.Navegador.PuertoDeDepuracion ? $"Por {transporte}: navegador.puertoDeDepuracion está en true en pruebas.json. Volvelo a false al terminar de diagnosticar."
+                    : $"Por {transporte}: el pipe no respondió y se usó un puerto, abierto sólo mientras vive el browser de pruebas."));
             }
             catch (Exception ex)
             {

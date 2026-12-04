@@ -140,16 +140,10 @@ public partial class PruebasUIPagina : IAsyncDisposable
     private readonly HashSet<string> _excluidos = new(StringComparer.OrdinalIgnoreCase);
     private int _paralelo = 1;
     private Plan? _plan;
-    private (int Graban, int Total)? _confirmandoCorrer;
-    private IReadOnlyList<TramoDelCaso> _tramos = [];
+    private (string Pedido, int Graban, int Total, IReadOnlyList<string> Sql)? _confirmandoCorrer;
 
-    // La primera marca «graba» del camino del caso elegido: «Correr lo repetible» frena ahí. Null sin marcas.
-    private string? _primeraMarca;
-    private TramoDelCaso? _confirmandoTramo;
-    private bool _confirmandoTodos;
-
-    // Lo pedido desde el clic hasta que termina la tanda: cubre el arranque, cuando todavía no hay tanda en curso.
-    private (string Archivo, TramoPedido Pedido)? _tramosPedidos;
+    // El caso elegido tiene tramos: se corre desde ellos (ListaDeTramos) y no con Correr.
+    private bool _hayTramos;
 
     // Historial
     private List<CorridaGuardada> _corridas = [];
@@ -330,14 +324,55 @@ public partial class PruebasUIPagina : IAsyncDisposable
 
     private static string ClaseDe(bool? ok) => ok switch { true => "estado-exito", false => "estado-error", _ => "estado-neutro" };
 
-    /// <summary>Catálogo (actualizador sólo de Seguridad si hace falta) y permisos del usuario del login automático.</summary>
-    private async Task ActualizarSeguridad()
+    // El botón de Seguridad que está corriendo, para que el girando vaya en ese y no en los dos.
+    private string? _botonDeSeguridad;
+
+    /// <summary>«Update database»: el actualizador sólo de Seguridad.</summary>
+    private async Task ActualizarBaseDeSeguridad()
     {
-        var credenciales = Servicio.CredencialesGuardadas();
-        await Servicio.Seguridad.ActualizarAsync(Servicio.Configuracion(), credenciales is { } c ? (c.Usuario, c.GrupoEconomico) : null);
+        _botonDeSeguridad = "Update database";
+        await Servicio.Seguridad.ActualizarBaseAsync(Servicio.Configuracion());
+        await TerminarSeguridad();
+    }
+
+    /// <summary>«Dar permisos»: lo que le falta al Administrador General del usuario, y la sesión descartada para que el menú se rearme.</summary>
+    private async Task DarPermisos()
+    {
+        if (Servicio.CredencialesGuardadas() is not { } credenciales)
+        {
+            return;
+        }
+        _botonDeSeguridad = "Dar permisos";
+        if (await Servicio.Seguridad.ConcederPermisosAsync(Servicio.Configuracion(), credenciales.Usuario, credenciales.GrupoEconomico))
+        {
+            await Servicio.DescartarSesionAsync();
+        }
+        await TerminarSeguridad();
+    }
+
+    private async Task TerminarSeguridad()
+    {
+        _botonDeSeguridad = null;
         Barra.Informar(Servicio.Seguridad.Detalle ?? "", Servicio.Seguridad.Fallo ? "estado-error" : "estado-exito");
         await RevisarEstado();
     }
+
+    private (string, Func<Task>, string?, string) BotonUpdateDatabase => ("Update database", ActualizarBaseDeSeguridad,
+        _catalogo.HayQueCompilar ? _catalogo.Detalle : null,
+        (_catalogo.Ok == false ? _catalogo.Detalle + " " : "")
+            + "Corre el actualizador sólo para Seguridad (31_MigrationsIncrementalAddUpdate.ps1 -Domain Seguridad, unos 6 minutos) sobre la base de pruebas.json.");
+
+    private (string, Func<Task>, string?, string) BotonDarPermisos => ("Dar permisos", DarPermisos, MotivoParaNoDarPermisos(),
+        (_permisos.Ok == false ? _permisos.Detalle + " " : "")
+            + "Le concede al Administrador General del usuario del login automático las acciones que le falten (los puntos de menú nuevos) y descarta la sesión guardada, porque el menú se arma al entrar.");
+
+    /// <summary>Por qué «Dar permisos» no se puede usar ahora, o null si se puede.</summary>
+    private string? MotivoParaNoDarPermisos() =>
+        Servicio.CredencialesGuardadas() is null ? "Guardá el usuario del login automático (la llave): los permisos son los de ese usuario."
+        : _catalogo.HayQueCompilar ? _catalogo.Detalle
+        : _permisos.Ok is not null && !_permisos.TieneAdministradorGeneral
+            ? "El usuario del login automático no tiene el rol ADMINISTRADOR_GENERAL: asignale los permisos en Seguridad › Roles."
+        : null;
 
     // ── Front ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -461,7 +496,7 @@ public partial class PruebasUIPagina : IAsyncDisposable
             var configuracion = Servicio.Configuracion();
             var catalogo = Servicio.Catalogo();
             _ultimos = Servicio.Repositorio.UltimosResultados();
-            _nodos = NodoDeCasos.Armar(configuracion.Casos, catalogo, _ultimos);
+            _nodos = NodoDeCasos.Armar(configuracion.Casos, catalogo, _ultimos, configuracion.CarpetaDePlanes);
             if (_abiertas.Count == 0)
             {
                 foreach (var nodo in _nodos.Where(n => !n.EsCaso && n.Nivel == 0))
@@ -491,17 +526,7 @@ public partial class PruebasUIPagina : IAsyncDisposable
     /// Si el caso graba, dicho como corre ahora: con «Sólo repetibles» y una marca <c>graba</c> antes de su <c>hasta</c>,
     /// frena ahí; sin «Sólo repetibles», graba.
     /// </summary>
-    private string DescribirGrabacion(NodoDeCasos caso) => (caso.Graba, caso.MarcaGraba) switch
-    {
-        (false, _) => "repetible",
-        (true, { } marca) when _repetibles => $"frena antes de grabar ({marca})",
-        (true, { } marca) => $"graba: {marca}",
-        _ => "graba",
-    };
-
-    /// <summary>La subcarpeta del caso dentro de la carpeta elegida; null si está directamente en ella.</summary>
-    private static string? SubcarpetaDelCaso(NodoDeCasos carpeta, NodoDeCasos caso) =>
-        caso.Ruta.Length > carpeta.Ruta.Length + 1 ? caso.Ruta[(carpeta.Ruta.Length + 1)..] : null;
+    private string DescribirGrabacion(NodoDeCasos caso) => caso.Grabacion(_repetibles);
 
     /// <summary>La descripción (Markdown) tiene más para leer que la breve que se muestra al lado del nombre.</summary>
     private static bool HayDescripcionCompleta(NodoDeCasos caso) =>
@@ -589,188 +614,64 @@ public partial class PruebasUIPagina : IAsyncDisposable
 
     // ── Tramos ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>Si el caso elegido tiene tramos: los muestra y corre ListaDeTramos; acá sólo decide que Correr y el plan sobran.</summary>
     private void CargarTramos()
     {
-        _confirmandoTramo = null;
-        _confirmandoTodos = false;
         try
         {
-            _tramos = _detalle?.Archivo is { } archivo ? Servicio.TramosDelCaso(archivo) : [];
-            _primeraMarca = _detalle?.Archivo is { } delCaso ? Servicio.PrimeraMarcaDelCaso(delCaso) : null;
+            _hayTramos = _detalle?.Archivo is { } archivo && Servicio.TramosDelCaso(archivo).Count > 0;
         }
         catch (Exception ex)
         {
-            _tramos = [];
-            _primeraMarca = null;
+            _hayTramos = false;
             Barra.Informar($"No se pudieron leer los tramos: {ex.Message}", "estado-error");
         }
     }
 
-    private void PedirTramo(TramoDelCaso tramo)
+    /// <summary>Terminó una corrida de tramos (del detalle o de la grilla): vuelven a leerse los casos y sus resultados.</summary>
+    private void AlTerminarTramos()
     {
-        if (tramo.Graba)
-        {
-            _confirmandoTramo = tramo;
-            return;
-        }
-        CorrerTramo(tramo);
+        CargarCasos();
+        CargarTramos();
     }
 
-    /// <summary>
-    /// «Correr lo repetible» de un caso con tramos: el caso entero, desde el principio, con «Sólo repetibles». Frena bien en
-    /// la primera marca <c>graba</c>, así que no graba y no pide confirmación. Aprueba las marcas <c>hasta</c> que pasa.
-    /// </summary>
-    private void CorrerLoRepetible()
-    {
-        if (_tramos.Count > 0)
-        {
-            CorrerTramo(_tramos[^1], seguir: false, soloRepetibles: true);
-        }
-    }
+    /// <summary>Las opciones para correr o planear lo pedido: lo elegido o una fila de la grilla.</summary>
+    private OpcionesDeCorrida OpcionesPara(string pedido) => new(_lento, _aislado, _repetibles, _paralelo, Excluidos: ExcluidosDe(pedido));
 
     /// <summary>
-    /// Corre el caso elegido hasta el tramo, sin tocar el <c>hasta</c> de su archivo. Con <paramref name="seguir"/>, si la
-    /// pestaña quedó parada en una marca anterior de este caso, sigue desde ahí; «Correr todos» empieza siempre de cero.
+    /// Los casos que corre un pedido de carpeta o la regresión, en el orden del árbol y con el filtro de «Sólo repetibles».
+    /// Null si el pedido es un caso: no hay lista y no se excluye nada.
     /// </summary>
-    private void CorrerTramo(TramoDelCaso tramo, bool seguir = true, bool soloRepetibles = false)
+    private List<NodoDeCasos>? CasosDelPedido(string? pedido)
     {
-        _confirmandoTramo = null;
-        _confirmandoTodos = false;
-        if (_detalle is null)
-        {
-            return;
-        }
-        var pedido = _detalle.Pedido;
-        var desde = seguir && _detalle.Archivo is { } archivo ? Servicio.DesdeDondeSigue(archivo, tramo.Hasta) : null;
-        var tramoPedido = new TramoPedido(tramo.Hasta, desde);
-        var opciones = new OpcionesDeCorrida(_lento, _aislado, soloRepetibles, 1, tramoPedido);
-        // Se queda en la lista de tramos: los que se vuelven a correr se blanquean y el spinner arranca en el primero.
-        // Lo que pasa en el browser se ve en el panel en vivo.
-        _tramosPedidos = _detalle.Archivo is { } delPedido ? (delPedido, tramoPedido) : null;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Servicio.CorrerAsync([pedido], opciones);
-            }
-            catch (Exception ex)
-            {
-                await InvokeAsync(() => Barra.Informar(ex.Message, "estado-error"));
-            }
-            await InvokeAsync(() =>
-            {
-                _tramosPedidos = null;
-                CargarCasos();
-                CargarTramos();
-                StateHasChanged();
-            });
-        });
-    }
-
-    /// <summary>Cómo está un tramo dentro de la tanda de tramos en curso.</summary>
-    private enum TramoEnLaTanda { Fuera, Paso, Corriendo, Pendiente }
-
-    /// <summary>
-    /// La tanda de tramos de este caso que está corriendo (o pedida y arrancando): lo pedido y el caso en curso, que es
-    /// null mientras arranca. Null si no hay ninguna.
-    /// </summary>
-    private (TramoPedido Pedido, CasoEnCurso? Caso)? TandaDeTramos()
-    {
-        if (_detalle?.Archivo is not { } archivo)
+        if (pedido is null)
         {
             return null;
         }
-        if (Servicio.Tanda is { Fin: null, Tramo: { } pedido, Casos: [var caso] } && MismoArchivo(caso.Archivo, archivo))
+        if (pedido == "todos")
         {
-            return (pedido, caso);
+            // Como BuscadorDeCasos: la regresión deja afuera las carpetas que empiezan con "_".
+            return _nodos.Where(n => n.EsCaso && (!_repetibles || n.Repetible)
+                && !n.Ancestros.Any(a => Path.GetFileName(a).StartsWith('_'))).ToList();
         }
-        return _tramosPedidos is { } pedidos && MismoArchivo(pedidos.Archivo, archivo) ? (pedidos.Pedido, null) : null;
+        return _nodos.FirstOrDefault(n => !n.EsCaso && n.Pedido.Equals(pedido, StringComparison.OrdinalIgnoreCase)) is { } carpeta
+            ? CasosDeLaCarpeta(carpeta)
+            : null;
     }
-
-    private static bool MismoArchivo(string a, string b) =>
-        string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Los que se vuelven a correr van del siguiente a la marca de donde sigue (o del primero) hasta el pedido. De esos,
-    /// los que ya pasaron en esta corrida, el primero que no pasó (el que corre) y los que esperan su turno.
+    /// Los destildados que tocan al pedido (una copia: la tanda corre en otro hilo). Con un caso no hay lista, así que no se
+    /// excluye nada: el botón de un caso lo corre aunque esté destildado.
     /// </summary>
-    private TramoEnLaTanda EnLaTanda(TramoDelCaso tramo, (TramoPedido Pedido, CasoEnCurso? Caso) tanda)
-    {
-        static bool Igual(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-        var desde = tanda.Pedido.Desde is { } marca ? IndiceDelTramo(t => Igual(t.Hasta, marca)) + 1 : 0;
-        var hasta = IndiceDelTramo(t => Igual(t.Hasta, tanda.Pedido.Hasta));
-        var indice = IndiceDelTramo(t => ReferenceEquals(t, tramo));
-        if (hasta < 0 || indice < desde || indice > hasta)
-        {
-            return TramoEnLaTanda.Fuera;
-        }
-        var pasados = tanda.Caso?.TramosPasados ?? [];
-        bool Paso(TramoDelCaso t) => t.Hasta is { } h && pasados.Contains(h, StringComparer.OrdinalIgnoreCase);
-        if (Paso(tramo))
-        {
-            return TramoEnLaTanda.Paso;
-        }
-        var corriendo = desde;
-        while (corriendo < hasta && Paso(_tramos[corriendo]))
-        {
-            corriendo++;
-        }
-        return indice == corriendo ? TramoEnLaTanda.Corriendo : TramoEnLaTanda.Pendiente;
-    }
-
-    private int IndiceDelTramo(Func<TramoDelCaso, bool> condicion)
-    {
-        for (var i = 0; i < _tramos.Count; i++)
-        {
-            if (condicion(_tramos[i]))
-            {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private static string NombreDelTramo(TramoDelCaso tramo) => tramo.Hasta ?? "hasta el final";
-
-    // El último de los tramos del principio que no graban: hasta ahí se puede correr todo sin grabar.
-    private TramoDelCaso? UltimoQueNoGraba() => _tramos.TakeWhile(t => !t.Graba).LastOrDefault();
-
-    private static (string Texto, string Clase) TextoDelTramo(TramoDelCaso tramo) => tramo.Estado switch
-    {
-        EstadoDelTramo.Aprobado when tramo.FalloDespues => ($"aprobado el {tramo.Aprobacion!.Fecha.ToLocalTime():dd/MM HH:mm} · después {(tramo.Ultimo!.Resultado == "CORTADO" ? "se cortó" : "falló")} el {tramo.Ultimo.Fecha.ToLocalTime():dd/MM HH:mm}{(tramo.Ultimo.Paso is { } pasoDespues ? $" en «{pasoDespues}»" : "")}", "estado-advertencia"),
-        EstadoDelTramo.Aprobado => ($"aprobado el {tramo.Aprobacion!.Fecha.ToLocalTime():dd/MM HH:mm}", "estado-exito"),
-        EstadoDelTramo.Fallo when tramo.Ultimo!.Resultado == "CORTADO" => ($"cortado el {tramo.Ultimo.Fecha.ToLocalTime():dd/MM HH:mm}", "estado-advertencia"),
-        EstadoDelTramo.Fallo => ($"falló el {tramo.Ultimo!.Fecha.ToLocalTime():dd/MM HH:mm}{(tramo.Ultimo.Paso is { } paso ? $" en «{paso}»" : "")}", "estado-error"),
-        EstadoDelTramo.Cambio => ("pasó, pero cambiaron sus pasos: volver a correrlo", "estado-advertencia"),
-        _ => ("sin correr", "estado-neutro"),
-    };
-
-    private OpcionesDeCorrida Opciones => new(_lento, _aislado, _repetibles, _paralelo, Excluidos: ExcluidosDeLaCarpeta());
-
-    /// <summary>
-    /// Los destildados que tocan a la carpeta elegida (una copia: la tanda corre en otro hilo). Con un caso o con la regresión
-    /// no hay lista, así que no se excluye nada.
-    /// </summary>
-    private HashSet<string>? ExcluidosDeLaCarpeta() =>
-        CarpetaElegida() is { } carpeta
-        && CasosDeLaCarpeta(carpeta).Where(c => c.Archivo is { } a && _excluidos.Contains(a)).Select(c => c.Archivo!).ToHashSet(StringComparer.OrdinalIgnoreCase) is { Count: > 0 } excluidos
+    private HashSet<string>? ExcluidosDe(string pedido) =>
+        CasosDelPedido(pedido) is { } casos
+        && casos.Where(c => c.Archivo is { } a && _excluidos.Contains(a)).Select(c => c.Archivo!).ToHashSet(StringComparer.OrdinalIgnoreCase) is { Count: > 0 } excluidos
             ? excluidos
             : null;
 
-    private void AlternarExcluido(string archivo)
+    /// <summary>Tilda los archivos o, si ya están todos tildados, los destilda: el check de un caso o el de un grupo de la grilla.</summary>
+    private void AlternarArchivos(IReadOnlyList<string> archivos)
     {
-        if (!_excluidos.Remove(archivo))
-        {
-            _excluidos.Add(archivo);
-        }
-        _plan = null;
-        _confirmandoCorrer = null;
-    }
-
-    /// <summary>Tilda todos los casos de la carpeta o, si ya están todos, los destilda.</summary>
-    private void AlternarTodos(List<NodoDeCasos> casos)
-    {
-        var archivos = casos.Where(c => c.Archivo is not null).Select(c => c.Archivo!).ToList();
         if (archivos.Any(_excluidos.Contains))
         {
             _excluidos.ExceptWith(archivos);
@@ -783,12 +684,12 @@ public partial class PruebasUIPagina : IAsyncDisposable
         _confirmandoCorrer = null;
     }
 
-    /// <summary>Con una carpeta elegida y todos sus casos destildados no hay nada que correr.</summary>
-    private bool NadaTildado() =>
-        CarpetaElegida() is { } carpeta && CasosDeLaCarpeta(carpeta) is { Count: > 0 } casos && casos.All(c => c.Archivo is { } a && _excluidos.Contains(a));
+    /// <summary>Un pedido de carpeta (o la regresión) con todos sus casos destildados no tiene nada que correr.</summary>
+    private bool NadaTildado(string? pedido) =>
+        CasosDelPedido(pedido) is { Count: > 0 } casos && casos.All(c => c.Archivo is { } a && _excluidos.Contains(a));
 
     // Un caso con marcas «hasta» se corre desde la lista de tramos («Correr todos» llega hasta el final): Correr y el plan sobran.
-    private bool PorTramos => _detalle is not null && _tramos.Count > 0;
+    private bool PorTramos => _detalle is not null && _hayTramos;
 
     private void VerPlan()
     {
@@ -796,35 +697,41 @@ public partial class PruebasUIPagina : IAsyncDisposable
         {
             return;
         }
-        _plan = Servicio.Planear([_pedido], Opciones);
+        _plan = Servicio.Planear([_pedido], OpcionesPara(_pedido));
     }
 
-    private void PedirCorrer()
+    /// <summary>
+    /// Corre lo pedido: lo elegido (el botón Correr) o una fila de la grilla, sin cambiar lo elegido. Si algo graba, primero
+    /// pide confirmación, nombrando lo que va a correr y sus SQL.
+    /// </summary>
+    private void PedirCorrer(string? pedido)
     {
-        if (_pedido is null || NadaTildado())
+        if (pedido is null || NadaTildado(pedido))
         {
             return;
         }
-        var plan = Servicio.Planear([_pedido], Opciones);
+        var plan = Servicio.Planear([pedido], OpcionesPara(pedido));
         var graban = plan.Pasos.Count(p => p.Graba);
         if (graban > 0)
         {
-            _confirmandoCorrer = (graban, plan.Pasos.Count);
+            // Los SQL de los casos van uno por uno: un borrado nombrado por error se ve antes de correr nada.
+            var sql = plan.Pasos.SelectMany(p => p.Sql.Select(s => $"{Path.GetFileNameWithoutExtension(p.Archivo)}: {s}")).ToList();
+            _confirmandoCorrer = (pedido, graban, plan.Pasos.Count, sql);
             return;
         }
-        Correr();
+        Correr(pedido);
     }
 
-    private void Correr()
+    private void Correr(string pedido)
     {
         _confirmandoCorrer = null;
-        var pedido = _pedido!;
+        var opciones = OpcionesPara(pedido);
         _solapa = "vivo";
         _ = Task.Run(async () =>
         {
             try
             {
-                await Servicio.CorrerAsync([pedido], Opciones);
+                await Servicio.CorrerAsync([pedido], opciones);
             }
             catch (Exception ex)
             {
@@ -839,7 +746,10 @@ public partial class PruebasUIPagina : IAsyncDisposable
         });
     }
 
-    private static string ClaseDe(string? resultado) => resultado switch
+    /// <summary>Cómo se llama lo pedido en la confirmación: la regresión, una carpeta (su ruta) o un caso.</summary>
+    private static string NombreDelPedido(string pedido) => pedido == "todos" ? "Todos (la regresión)" : pedido;
+
+    internal static string ClaseDe(string? resultado) => resultado switch
     {
         "OK" => "estado-exito",
         "FALLO" => "estado-error",
@@ -849,7 +759,7 @@ public partial class PruebasUIPagina : IAsyncDisposable
         _ => "estado-neutro",
     };
 
-    private static string DescribirUltimo(ResultadoDeCaso? ultimo) =>
+    internal static string DescribirUltimo(ResultadoDeCaso? ultimo) =>
         ultimo is null ? "nunca corrió" : $"{ultimo.Resultado} {ultimo.Fecha?.ToLocalTime():dd/MM HH:mm}";
 
     // ── Historial ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1224,16 +1134,29 @@ public sealed class NodoDeCasos
 
     public string? Problema { get; init; }
     public bool CaminoBorrador { get; init; }
+
+    /// <summary>
+    /// Si el caso graba, dicho como corre: con «Sólo repetibles» y una marca <c>graba</c> antes de su <c>hasta</c>, frena
+    /// ahí; sin «Sólo repetibles», graba.
+    /// </summary>
+    public string Grabacion(bool soloRepetibles) => (Graba, MarcaGraba) switch
+    {
+        (false, _) => "repetible",
+        (true, { } marca) when soloRepetibles => $"frena antes de grabar ({marca})",
+        (true, { } marca) => $"graba: {marca}",
+        _ => "graba",
+    };
     public ResultadoDeCaso? Ultimo { get; init; }
 
     /// <summary>El Markdown de una carpeta que se lee desde la pantalla: su <c>COBERTURA.md</c> (o <c>README.md</c>).</summary>
     public string? Documento { get; init; }
 
-    public static List<NodoDeCasos> Armar(string carpetaDeCasos, CatalogoDeCaminos catalogo, IReadOnlyDictionary<string, ResultadoDeCaso> ultimos)
+    public static List<NodoDeCasos> Armar(string carpetaDeCasos, CatalogoDeCaminos catalogo, IReadOnlyDictionary<string, ResultadoDeCaso> ultimos, string? carpetaDePlanes = null)
     {
         var nodos = new List<NodoDeCasos>();
         var carpetas = new Dictionary<string, NodoDeCasos>(StringComparer.OrdinalIgnoreCase);
-        foreach (var archivo in BuscadorDeCasos.Todos(carpetaDeCasos).OrderBy(a => a, StringComparer.OrdinalIgnoreCase))
+        // Orden natural sólo para mostrar (Fase2 antes que Fase10); la corrida sigue el orden de BuscadorDeCasos.Todos.
+        foreach (var archivo in BuscadorDeCasos.Todos(carpetaDeCasos).OrderBy(a => a, OrdenNatural.Instancia))
         {
             var partes = BuscadorDeCasos.Carpetas(carpetaDeCasos, archivo);
             for (var i = 0; i < partes.Length; i++)
@@ -1262,7 +1185,7 @@ public sealed class NodoDeCasos
             try
             {
                 caso = Caso.Leer(archivo);
-                var problemas = ValidadorDeCaso.Validar(caso, catalogo);
+                var problemas = ValidadorDeCaso.Validar(caso, catalogo, carpetaDePlanes);
                 problema = problemas.Count == 0 ? null : string.Join("; ", problemas);
             }
             catch (Exception ex)
@@ -1282,9 +1205,9 @@ public sealed class NodoDeCasos
                 Camino = caso?.Camino,
                 Descripcion = caso?.Descripcion,
                 Cp = caso is { Cp.Count: > 0 } ? string.Join(", ", caso.Cp) : null,
-                Graba = caso is not null && ZonaQueGraba.PuedeGrabar(delCaso, catalogo, caso.Hasta, caso.Repetible, porTramos: false),
+                Graba = caso is not null && ZonaQueGraba.PuedeGrabar(delCaso, catalogo, caso.Hasta, caso.Repetible, porTramos: false, sql: caso.Sql),
                 MarcaGraba = caso is not null && delCaso is not null ? ZonaQueGraba.PrimeraMarca(delCaso, catalogo, caso.Hasta) : null,
-                Repetible = caso is not null && ZonaQueGraba.CorreConSoloRepetibles(delCaso, catalogo, caso.Repetible),
+                Repetible = caso is not null && ZonaQueGraba.CorreConSoloRepetibles(delCaso, catalogo, caso.Repetible, caso.Sql),
                 Problema = problema,
                 CaminoBorrador = caso is not null && catalogo.Caminos.TryGetValue(caso.Camino, out var camino) && camino.Borrador,
                 Ultimo = ultimos.GetValueOrDefault(nombre),

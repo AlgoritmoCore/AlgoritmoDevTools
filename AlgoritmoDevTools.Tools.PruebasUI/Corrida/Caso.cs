@@ -33,6 +33,9 @@ public sealed partial class Caso
     /// <summary>Los items que pidieron el caso: el de su carpeta (<c>_items\USER200177\</c>) y los de "items".</summary>
     public IReadOnlyList<string> Items { get; init; } = [];
 
+    /// <summary>Los .sql que corre antes de los pasos de un tramo (<c>"sql"</c>); vacía si no trae.</summary>
+    public IReadOnlyList<SqlDeTramo> Sql { get; init; } = [];
+
     public string Carpeta => Path.GetDirectoryName(Archivo)!;
 
     /// <summary>El tramo hasta el que corre el caso, o null si corre entero (y graba, si el camino graba).</summary>
@@ -60,6 +63,7 @@ public sealed partial class Caso
             Datos = datos,
             Esperado = Esperado,
             Items = Items,
+            Sql = Sql,
         };
     }
 
@@ -126,6 +130,7 @@ public sealed partial class Caso
             Exclusivo = raiz.Booleano("exclusivo"),
             DefectoConocido = raiz.Texto("defectoConocido"),
             Items = ItemsDe(raiz, archivo),
+            Sql = SqlDeTramo.Leer(raiz["sql"]),
             Datos = raiz["datos"] as JsonObject is { } datos ? (JsonObject)datos.DeepClone() : [],
             Esperado = raiz["esperado"] as JsonObject is { } esperado ? (JsonObject)esperado.DeepClone() : [],
         };

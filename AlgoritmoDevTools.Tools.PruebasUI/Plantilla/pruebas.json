@@ -17,6 +17,9 @@
   // De qué repos se anota rama, commit y cambios sin commitear en cada corrida (relativos a esta carpeta).
   "repos": { "ui": "..\\Algoritmo.SoftCerealCore.UI", "back": "..\\AlgoritmoCore" },
 
+  // Los planes de las US y los BUG (<NRO> - <Título>\): ahí se buscan los .sql que un caso nombra en "sql".
+  "planes": "..\\.planes",
+
   // La base de los pasos sql y de la skill caso-prueba. Con autenticación de Windows.
   "baseLocal": { "servidor": "localhost,1433", "base": "Algoritmo", "autenticacion": "windows" },
 

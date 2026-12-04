@@ -42,7 +42,8 @@ public sealed class Efectos
     /// </summary>
     public static Efectos De(Caso caso, Camino? camino)
     {
-        if (camino is null || !camino.DeclaraEfectos || caso.Exclusivo || caso.Datos.Any(d => d.Key.StartsWith("sql", StringComparison.OrdinalIgnoreCase)))
+        // Un SQL del caso cambia datos que el camino no declara: corre solo.
+        if (camino is null || !camino.DeclaraEfectos || caso.Exclusivo || caso.Sql.Count > 0 || caso.Datos.Any(d => d.Key.StartsWith("sql", StringComparison.OrdinalIgnoreCase)))
         {
             return Exclusivo;
         }
@@ -128,6 +129,9 @@ public sealed class Plan
         /// que el camino no declara en <c>tramosQueNoGraban</c>. Con «Sólo repetibles», nunca: frena antes.
         /// </summary>
         public bool Graba { get; init; }
+
+        /// <summary>Los <c>"sql"</c> del caso que la corrida va a alcanzar, para listarlos en la confirmación; vacía con «Sólo repetibles».</summary>
+        public IReadOnlyList<SqlDeTramo> Sql { get; init; } = [];
     }
 
     public required IReadOnlyList<Paso> Pasos { get; init; }
@@ -136,7 +140,8 @@ public sealed class Plan
 
     /// <param name="tramo">Si no es null, cada caso corre hasta ese tramo en lugar del <c>hasta</c> de su archivo.</param>
     /// <param name="soloRepetibles">Cada caso frena en su primera marca <c>graba</c>: ninguno graba.</param>
-    public static Plan Armar(IReadOnlyList<string> archivos, CatalogoDeCaminos catalogo, Services.TramoPedido? tramo = null, bool soloRepetibles = false)
+    /// <param name="carpetaDePlanes">Donde buscar los <c>"sql"</c> de cada caso en la carpeta de su incidente; null no busca ahí.</param>
+    public static Plan Armar(IReadOnlyList<string> archivos, CatalogoDeCaminos catalogo, Services.TramoPedido? tramo = null, bool soloRepetibles = false, string? carpetaDePlanes = null)
     {
         var pasos = new List<Paso>();
         foreach (var archivo in archivos)
@@ -151,7 +156,7 @@ public sealed class Plan
                 {
                     caso = caso.ConHasta(tramo.Hasta);
                 }
-                var problemas = ValidadorDeCaso.Validar(caso, catalogo);
+                var problemas = ValidadorDeCaso.Validar(caso, catalogo, carpetaDePlanes);
                 problema = problemas.Count == 0 ? null : string.Join("; ", problemas);
                 efectos = Efectos.De(caso, catalogo.Caminos.GetValueOrDefault(caso.Camino));
             }
@@ -162,9 +167,11 @@ public sealed class Plan
             }
 
             // Un caso que no se puede leer no corre (termina con su problema), así que no graba.
+            var delCaso = caso is null ? null : catalogo.Caminos.GetValueOrDefault(caso.Camino);
             var graba = !soloRepetibles && caso is not null
-                && ZonaQueGraba.PuedeGrabar(catalogo.Caminos.GetValueOrDefault(caso.Camino), catalogo, caso.Hasta, caso.Repetible, porTramos: tramo is not null);
-            var paso = new Paso { Indice = pasos.Count, Archivo = archivo, Efectos = efectos, Caso = caso, Problema = problema, Graba = graba };
+                && ZonaQueGraba.PuedeGrabar(delCaso, catalogo, caso.Hasta, caso.Repetible, porTramos: tramo is not null, sql: caso.Sql);
+            IReadOnlyList<SqlDeTramo> sql = soloRepetibles || caso is null || problema is not null ? [] : SqlDeTramo.Alcanzadas(caso.Sql, delCaso, caso.Hasta);
+            var paso = new Paso { Indice = pasos.Count, Archivo = archivo, Efectos = efectos, Caso = caso, Problema = problema, Graba = graba, Sql = sql };
             for (var i = 0; i < pasos.Count; i++)
             {
                 var motivo = pasos[i].Efectos.Choque(efectos);

@@ -7,6 +7,21 @@
   "properties": {
     "items": { "type": "array", "items": { "type": "string", "pattern": "^(USER|BUG)#?\\d+$" }, "description": "Los items que lo pidieron (en los casos de la regresión)." },
     "camino": { "type": "string" },
+    "sql": {
+      "type": "array",
+      "description": "Los .sql que corren antes de los pasos de un tramo, en este orden. Se buscan en la carpeta del caso, en la del camino y en la del incidente de .planes (con subcarpetas). Tienen que poder correrse más de una vez. Cuenta como que graba.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tramo": { "type": "string", "description": "\"inicio\" (antes de abrir la app) o el nombre de una marca hasta del camino." },
+          "archivo": { "type": "string", "description": "Nombre del .sql, o ruta relativa. No los *.Autorizacion.*.deploy.sql: los cubre «Update database» de Seguridad." },
+          "contiene": { "type": "array", "items": { "type": "string" } },
+          "noContiene": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": [ "tramo", "archivo" ],
+        "additionalProperties": false
+      }
+    },
     "descripcion": { "type": "string", "description": "Markdown. Primer párrafo: una oración (hasta 160 caracteres) con qué prueba y si graba; después, secciones ## con el detalle (datos y su saldo, qué graba, cómo se controla)." },
     "cp": { "type": "array", "items": { "type": "string" } },
     "repetible": { "type": "boolean", "description": "Sólo para caminos sin marcas graba: true si no graba ni consume pendientes o saldos que otro caso necesite. Con marcas en el camino no se usa: Sólo repetibles frena en la primera." },

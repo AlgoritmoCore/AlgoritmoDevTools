@@ -5,10 +5,10 @@ using AlgoritmoDevTools.Tools.PruebasUI.Corrida;
 namespace AlgoritmoDevTools.Tools.PruebasUI.Services;
 
 /// <summary>
-/// «Actualizar Seguridad» de Pruebas de pantalla: si el catálogo de la base no es el del build, corre el actualizador
-/// habitual sólo para Seguridad (<c>Utils/DataBase/Objects/31_MigrationsIncrementalAddUpdate.ps1 -Domain Seguridad</c>,
-/// unos 6 minutos) y después le concede al Administrador General del usuario del login automático lo que le falte.
-/// La salida va a <c>seguridad.log</c> en la carpeta de datos y las últimas líneas a la pantalla.
+/// Los dos botones de Seguridad de Pruebas de pantalla. «Update database» corre el actualizador habitual sólo para
+/// Seguridad (<c>Utils/DataBase/Objects/31_MigrationsIncrementalAddUpdate.ps1 -Domain Seguridad</c>, unos 6 minutos).
+/// «Dar permisos» le concede al Administrador General del usuario del login automático lo que le falte, para que vea
+/// los puntos de menú nuevos. La salida va a <c>seguridad.log</c> en la carpeta de datos y las últimas líneas a la pantalla.
 /// </summary>
 /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.</remarks>
 public sealed class ActualizadorDeSeguridad(string carpetaDeDatos)
@@ -41,7 +41,45 @@ public sealed class ActualizadorDeSeguridad(string carpetaDeDatos)
         }
     }
 
-    public async Task ActualizarAsync(ConfiguracionDePruebas configuracion, (string Usuario, string Grupo)? usuario)
+    /// <summary>
+    /// «Update database»: corre el actualizador de Seguridad aunque el catálogo ya coincida (migraciones u objetos
+    /// nuevos). No corre si el catálogo del código no está compilado en el API que corre, ni si el actualizador apunta a
+    /// otra base que <c>baseLocal</c>.
+    /// </summary>
+    public Task ActualizarBaseAsync(ConfiguracionDePruebas configuracion) => CorrerAsync("Revisando el catálogo de Seguridad...", async () =>
+    {
+        var catalogo = await SeguridadLocal.CatalogoAsync(configuracion);
+        if (catalogo.HayQueCompilar)
+        {
+            // El actualizador publicaría el catálogo nuevo y el API que corre seguiría esperando el viejo.
+            throw new InvalidOperationException(catalogo.Detalle);
+        }
+        await CorrerActualizadorAsync(configuracion);
+        catalogo = await SeguridadLocal.CatalogoAsync(configuracion);
+        if (catalogo.Ok == false)
+        {
+            throw new InvalidOperationException($"El actualizador terminó pero el catálogo sigue sin coincidir: {catalogo.Detalle}");
+        }
+        Cambiar($"Base de Seguridad actualizada. Catálogo: {catalogo.Detalle}");
+    });
+
+    /// <summary>
+    /// «Dar permisos»: le concede al Administrador General del usuario las acciones activas que le falten. Devuelve
+    /// false si falló. Quien lo llama descarta la sesión guardada, porque el menú se arma al iniciar sesión.
+    /// </summary>
+    public async Task<bool> ConcederPermisosAsync(ConfiguracionDePruebas configuracion, string usuario, string grupo)
+    {
+        await CorrerAsync($"Concediendo al Administrador General de {usuario} lo que le falta...", async () =>
+        {
+            var concedidas = await SeguridadLocal.ConcederAlAdministradorGeneralAsync(configuracion, usuario, grupo);
+            Cambiar(concedidas == 0
+                ? $"{usuario} ya tenía todos los permisos. Se descartó la sesión guardada: la próxima tanda entra de nuevo y arma el menú."
+                : $"Se concedieron {concedidas} acciones al Administrador General de {usuario}. Se descartó la sesión guardada: la próxima tanda entra de nuevo y arma el menú con los permisos nuevos.");
+        });
+        return !Fallo;
+    }
+
+    private async Task CorrerAsync(string inicio, Func<Task> trabajo)
     {
         if (Corriendo)
         {
@@ -53,45 +91,15 @@ public sealed class ActualizadorDeSeguridad(string carpetaDeDatos)
         {
             _lineas.Clear();
         }
-        Detalle = "Revisando el catálogo y los permisos de Seguridad...";
-        Cambio?.Invoke();
         File.WriteAllText(Log, "", new UTF8Encoding(false));
+        Cambiar(inicio);
         try
         {
-            var catalogo = await SeguridadLocal.CatalogoAsync(configuracion);
-            if (catalogo.HayQueCompilar)
-            {
-                // El actualizador publicaría el catálogo nuevo y el API que corre seguiría esperando el viejo.
-                throw new InvalidOperationException(catalogo.Detalle);
-            }
-            if (catalogo.Ok == false)
-            {
-                await CorrerActualizadorAsync(configuracion);
-                catalogo = await SeguridadLocal.CatalogoAsync(configuracion);
-                if (catalogo.Ok != true)
-                {
-                    throw new InvalidOperationException($"El actualizador terminó pero el catálogo sigue sin coincidir: {catalogo.Detalle}");
-                }
-            }
-            else
-            {
-                Anotar($"Catálogo: {catalogo.Detalle}");
-            }
-
-            if (usuario is not { } u)
-            {
-                Cambiar("Catálogo al día. Para revisar los permisos, guardá el usuario del login automático.");
-                return;
-            }
-            Cambiar($"Concediendo al Administrador General de {u.Usuario} lo que le falta...");
-            var concedidas = await SeguridadLocal.ConcederAlAdministradorGeneralAsync(configuracion, u.Usuario, u.Grupo);
-            Anotar($"Acciones concedidas al Administrador General: {concedidas}.");
-            Cambiar(concedidas == 0 ? "Seguridad al día: el usuario ya tenía todo." : $"Seguridad al día: se concedieron {concedidas} acciones al Administrador General.");
+            await trabajo();
         }
         catch (Exception ex)
         {
             Fallo = true;
-            Anotar(ex.Message);
             Cambiar(ex.Message);
         }
         finally

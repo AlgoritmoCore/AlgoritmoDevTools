@@ -3378,16 +3378,19 @@ select.campo { padding: 0 8px; }
 .btn-icono.boton-descripcion { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 4px; vertical-align: middle; }
 .btn-icono.boton-descripcion svg { width: 15px; height: 15px; }
 
-/* Los casos de la carpeta elegida, desplegables debajo de "Elegido". */
-.casos-de-la-carpeta > summary { cursor: pointer; color: var(--texto-2); user-select: none; }
-.casos-de-la-carpeta > summary:hover { color: var(--texto); }
-.casos-de-la-carpeta ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 14px; display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; }
-.casos-de-la-carpeta li { line-height: 22px; }
-.casos-de-la-carpeta .btn-enlace { font-weight: 500; }
-.casos-de-la-carpeta .sub { color: var(--texto-2); margin-left: 4px; }
-.casos-de-la-carpeta li > input[type=checkbox] { margin: 0 6px 0 0; vertical-align: middle; }
-.casos-de-la-carpeta li.todos { border-bottom: 1px solid var(--separador); padding-bottom: 4px; }
-.casos-de-la-carpeta li.afuera { opacity: .55; }
+/* La grilla de los casos de lo elegido (Pruebas de pantalla): subcarpetas › casos › tramos, con checks y correr por fila. */
+.grilla-casos { margin-top: 6px; font-size: 13px; color: var(--texto); }
+.grilla-casos .gfila { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(70px, 150px) minmax(36px, 60px) minmax(80px, 120px) 28px; align-items: center; gap: 6px; min-height: 28px; padding: 2px 0; border-bottom: 1px solid var(--separador); }
+.grilla-casos .gfila.encabezado { min-height: 22px; font-size: 12px; color: var(--texto-2); }
+.grilla-casos .gfila.grupo b { font-weight: 500; }
+.grilla-casos .gfila.afuera { opacity: .55; }
+.grilla-casos .gfila input[type=checkbox] { margin: 0; vertical-align: middle; }
+.grilla-casos .gnombre { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.grilla-casos .gnombre .btn-enlace { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.grilla-casos .gnombre .sub { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.grilla-casos .gcorto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.grilla-casos .btn-icono:not(:disabled) { color: var(--acento); }
+.grilla-casos .gtramos { padding-top: 2px; padding-bottom: 4px; border-bottom: 1px solid var(--separador); }
 
 /* Registrar defecto desde una falla (Pruebas de pantalla): el formulario va en la misma ventana que el lector. */
 .formulario-defecto { padding-top: 10px; }

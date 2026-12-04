@@ -36,7 +36,11 @@
                     <span class="icono-alerta" role="img" aria-label="Alerta" title="@_instalacion.Detalle">@((MarkupString)IconosSvg.Alerta)</span>
                 }
                 <b class="@(_revisandoInstalacion ? "" : ClaseDe(_instalacion.Ok))">@(_revisandoInstalacion ? "revisando" : _instalacion.Ok switch { true => "al día", false => "revisar", _ => "sin revisar" })</b>
-                <button type="button" class="btn-enlace" @onclick="() => _verInstalacion = !_verInstalacion">@(_verInstalacion ? "ocultar" : "detalle")</button>
+                <span class="grupo-iconos chico">
+                    <button type="button" class="btn btn-icono @(_verInstalacion ? "activo" : "")" aria-label="@(_verInstalacion ? "Ocultar el detalle de la instalación" : "Ver el detalle de la instalación")"
+                            aria-pressed="@(_verInstalacion ? "true" : "false")" title="@(_verInstalacion ? "Ocultar el detalle" : "Ver el detalle de cada chequeo")"
+                            @onclick="() => _verInstalacion = !_verInstalacion">@((MarkupString)(_verInstalacion ? IconosSvg.Ocultar : IconosSvg.Mostrar))</button>
+                </span>
             </span>
             <span class="estado-con-acciones" title="@DetalleDelBack">
                 Back:
@@ -86,10 +90,8 @@
                     <span class="icono-alerta" role="img" aria-label="Alerta" title="@_catalogo.Detalle">@((MarkupString)IconosSvg.Alerta)</span>
                 }
                 <b class="@ClaseDe(_catalogo.Ok)">@(_catalogo.Ok switch { true => "al día", false => _catalogo.HayQueCompilar ? "sin compilar" : "desactualizado", _ => "sin revisar" })</b>
-                @if (_catalogo.Ok == false && !_catalogo.HayQueCompilar)
-                {
-                    @BotonActualizarSeguridad(_catalogo.Detalle)
-                }
+                @* Siempre a la vista: también hace falta con el catálogo al día, cuando hay migraciones u objetos nuevos de Seguridad. *@
+                @BotonDeSeguridad(BotonUpdateDatabase)
             </span>
             <span class="estado-con-acciones" title="@(_permisos.Ok == false ? null : _permisos.Detalle)">
                 Permisos:
@@ -98,10 +100,7 @@
                     <span class="icono-alerta" role="img" aria-label="Alerta" title="@_permisos.Detalle">@((MarkupString)IconosSvg.Alerta)</span>
                 }
                 <b class="@ClaseDe(_permisos.Ok)">@(_permisos.Ok switch { true => "todos", false => _permisos.Faltan.Count > 0 ? $"faltan {_permisos.Faltan.Count}" : "revisar", _ => "sin revisar" })</b>
-                @if (_permisos.Ok == false && _permisos.TieneAdministradorGeneral && _catalogo.Ok != false)
-                {
-                    @BotonActualizarSeguridad(_permisos.Detalle + " Actualizar se las concede.")
-                }
+                @BotonDeSeguridad(BotonDarPermisos)
             </span>
             @if (Servicio.Transporte is { } transporte)
             {
@@ -287,49 +286,24 @@
                             <button type="button" class="btn btn-icono boton-descripcion" aria-label="Ver @Path.GetFileName(documentoDeLaCarpeta)" title="Ver @Path.GetFileName(documentoDeLaCarpeta), con formato." @onclick="() => Leer(carpetaElegida!.Nombre, documentoDeLaCarpeta, null)">@((MarkupString)IconosSvg.Descripcion)</button>
                         }
                     </span>
-                    @* Los casos de la carpeta (también los de sus subcarpetas), desplegables: cada uno con su breve y el ícono que abre la descripción entera. El nombre elige el caso. *@
-                    @if (carpetaElegida is not null && CasosDeLaCarpeta(carpetaElegida) is { } casosDeLaCarpeta)
+                    @* Los casos de lo elegido en la grilla: subcarpetas (una US y sus fases) › casos › tramos, con checks y correr por fila. El nombre del caso abre su detalle. *@
+                    @if (CasosDelPedido(_pedido) is { } casosDelPedido)
                     {
-                        if (casosDeLaCarpeta.Count == 0)
+                        if (casosDelPedido.Count == 0)
                         {
-                            <span>@(_repetibles ? "La carpeta no tiene casos repetibles." : "La carpeta no tiene casos.")</span>
+                            <span>@(_repetibles ? "No hay casos repetibles." : "No hay casos.")</span>
                         }
                         else
                         {
-                            var destildados = casosDeLaCarpeta.Count(c => c.Archivo is { } a && _excluidos.Contains(a));
-                            @* El tilde decide qué corre de la carpeta: los destildados quedan afuera de Correr y del plan (OpcionesDeCorrida.Excluidos). *@
-                            <details class="casos-de-la-carpeta">
-                                <summary>@casosDeLaCarpeta.Count @(casosDeLaCarpeta.Count == 1 ? "caso" : "casos")@(_repetibles ? (casosDeLaCarpeta.Count == 1 ? " repetible" : " repetibles") : "")@(destildados > 0 ? $" · corren {casosDeLaCarpeta.Count - destildados}, {destildados} afuera" : "")</summary>
-                                <ul>
-                                    <li class="todos">
-                                        <label class="chk"><input type="checkbox" checked="@(destildados == 0)" @onchange="() => AlternarTodos(casosDeLaCarpeta)" /><span>Todos</span></label>
-                                    </li>
-                                    @foreach (var casoDeLaCarpeta in casosDeLaCarpeta)
-                                    {
-                                        <li class="@(casoDeLaCarpeta.Archivo is { } archivoDeLaLista && _excluidos.Contains(archivoDeLaLista) ? "afuera" : null)">
-                                            @if (casoDeLaCarpeta.Archivo is { } archivoDelCaso)
-                                            {
-                                                <input type="checkbox" title="Tildado corre con la carpeta; destildado queda afuera." checked="@(!_excluidos.Contains(archivoDelCaso))" @onchange="() => AlternarExcluido(archivoDelCaso)" />
-                                            }
-                                            <button type="button" class="btn-enlace" title="Elegir este caso" @onclick="() => Elegir(casoDeLaCarpeta.Pedido, casoDeLaCarpeta)">@casoDeLaCarpeta.Nombre</button>
-                                            @if (SubcarpetaDelCaso(carpetaElegida, casoDeLaCarpeta) is { } subcarpeta)
-                                            {
-                                                <span class="sub mono">@subcarpeta</span>
-                                            }
-                                            @(casoDeLaCarpeta.Descripcion is { } descripcionDeLaLista ? $" — {DocumentosDeCasos.Breve(descripcionDeLaLista)}" : "")
-                                            @if (HayDescripcionCompleta(casoDeLaCarpeta))
-                                            {
-                                                <button type="button" class="btn btn-icono boton-descripcion" aria-label="Ver la descripción completa de @casoDeLaCarpeta.Nombre" title="Ver la descripción completa, con formato." @onclick="() => Leer(casoDeLaCarpeta.Nombre, null, casoDeLaCarpeta.Descripcion)">@((MarkupString)IconosSvg.Descripcion)</button>
-                                            }
-                                            <span class="sub">· @DescribirGrabacion(casoDeLaCarpeta)</span>
-                                            @if (casoDeLaCarpeta.Problema is not null)
-                                            {
-                                                <span class="estado-error" title="@casoDeLaCarpeta.Problema">· no se puede correr</span>
-                                            }
-                                        </li>
-                                    }
-                                </ul>
-                            </details>
+                            var destildados = casosDelPedido.Count(c => c.Archivo is { } a && _excluidos.Contains(a));
+                            if (destildados > 0)
+                            {
+                                <span>Corren @(casosDelPedido.Count - destildados) de @casosDelPedido.Count: @destildados @(destildados == 1 ? "queda" : "quedan") afuera.</span>
+                            }
+                            <GrillaDeCasos RutaBase="@(carpetaElegida?.Ruta ?? "")" Nodos="_nodos" Casos="casosDelPedido" Excluidos="_excluidos"
+                                           SoloRepetibles="_repetibles" Lento="_lento" Aislado="_aislado" Version="_ultimos"
+                                           AlAlternar="AlternarArchivos" AlCorrer="PedirCorrer" AlElegirCaso="caso => Elegir(caso.Pedido, caso)"
+                                           AlLeer="lectura => Leer(lectura.Titulo, lectura.Archivo, lectura.Texto)" AlTerminarTramos="AlTerminarTramos" />
                         }
                     }
                 </div>
@@ -352,93 +326,12 @@
                     }
                 </div>
 
-                @if (_tramos.Count > 0)
+                @if (_hayTramos && _detalle.Archivo is { } archivoDelDetalle)
                 {
                     <div class="tramos">
                         <TituloDeGrupo Texto="Tramos del camino" />
-                        @if (_detalle.Archivo is { } archivoDelDetalle && Servicio.DesdeDondeSigue(archivoDelDetalle, null) is { } quedo)
-                        {
-                            <p class="linea-estado estado-neutro">
-                                La pestaña quedó en «@quedo» (@Servicio.Retenido?.Fecha.ToString("HH:mm")): el próximo tramo sigue desde ahí.
-                                <button type="button" class="btn-enlace" disabled="@Servicio.Ocupado" @onclick="Servicio.SoltarTramoRetenidoAsync">Cerrarla y empezar de cero</button>
-                            </p>
-                        }
-                        <div class="acciones">
-                            <button type="button" class="btn btn-primario" disabled="@(Servicio.Ocupado || _detalle.Problema is not null)"
-                                    title="Corre todos los tramos uno tras otro en una sola pasada: cada marca que pasa queda aprobada y, si falla, se detiene en el tramo que falló."
-                                    @onclick="() => _confirmandoTodos = true">Correr todos los tramos</button>
-                            @if (_primeraMarca is not null)
-                            {
-                                <button type="button" class="btn btn-secundario" disabled="@(Servicio.Ocupado || _detalle.Problema is not null)"
-                                        title="Corre el caso entero desde el principio, como con «Sólo repetibles»: frena bien en la primera marca «graba» («@_primeraMarca»), sin grabar y sin pedir confirmación. Cada marca hasta que pasa queda aprobada."
-                                        @onclick="CorrerLoRepetible">Correr lo repetible</button>
-                            }
-                        </div>
-                        @if (_confirmandoTodos)
-                        {
-                            var sinGrabar = UltimoQueNoGraba();
-                            <div class="confirmacion">
-                                <p>Correr todos llega hasta el final y <b>graba de verdad</b> en tu base local@(sinGrabar is null ? "" : $". Hasta «{sinGrabar.Hasta}» no graba")</p>
-                                <div class="acciones">
-                                    <button type="button" class="btn btn-primario" @onclick="() => CorrerTramo(_tramos[^1], false)">Todos, grabando</button>
-                                    @if (sinGrabar is not null)
-                                    {
-                                        <button type="button" class="btn btn-secundario" @onclick="() => CorrerTramo(sinGrabar, false)">Hasta «@sinGrabar.Hasta», sin grabar</button>
-                                    }
-                                    <button type="button" class="btn btn-secundario" @onclick="() => _confirmandoTodos = false">Cancelar</button>
-                                </div>
-                            </div>
-                        }
-                        @{ var tandaDeTramos = TandaDeTramos(); }
-                        @foreach (var tramo in _tramos)
-                        {
-                            var (texto, clase) = TextoDelTramo(tramo);
-                            var sigueDesde = _detalle.Archivo is { } archivoDelTramo ? Servicio.DesdeDondeSigue(archivoDelTramo, tramo.Hasta) : null;
-                            // Los que se vuelven a correr pierden su estado anterior: el spinner va en el que corre y los que siguen quedan en blanco.
-                            var enLaTanda = tandaDeTramos is { } tandaDelTramo ? EnLaTanda(tramo, tandaDelTramo) : TramoEnLaTanda.Fuera;
-                            <div class="tramo @(tramo.Habilitado ? "" : "tramo-bloqueado")">
-                                @if (enLaTanda == TramoEnLaTanda.Corriendo)
-                                {
-                                    <span class="tramo-girando" title="Corriendo hasta @NombreDelTramo(tramo)"><span class="girando" aria-hidden="true"></span></span>
-                                }
-                                else
-                                {
-                                <button type="button" class="btn btn-icono" aria-label="Correr hasta @NombreDelTramo(tramo)"
-                                        disabled="@(!tramo.Habilitado || Servicio.Ocupado || _detalle.Problema is not null)"
-                                        title="@(!tramo.Habilitado ? "Se habilita cuando el tramo anterior pasa." : sigueDesde is null ? $"Corre el caso desde el principio hasta {NombreDelTramo(tramo)}." : $"Sigue desde «{sigueDesde}», en la pestaña que quedó ahí, hasta {NombreDelTramo(tramo)}.")"
-                                        @onclick="() => PedirTramo(tramo)">@((MarkupString)IconosSvg.Correr)</button>
-                                }
-                                <span class="tramo-numero">@tramo.Numero.</span>
-                                <span class="tramo-nombre mono">@NombreDelTramo(tramo)</span>
-                                <span class="tramo-graba @(tramo.Graba ? "estado-advertencia" : "estado-neutro")">@(tramo.Graba ? "graba" : "no graba")</span>
-                                @if (enLaTanda == TramoEnLaTanda.Corriendo)
-                                {
-                                    <span class="tramo-estado estado-neutro">@(tandaDeTramos?.Caso?.Paso is { } pasoEnCurso ? $"corriendo · {pasoEnCurso}" : "arrancando")</span>
-                                }
-                                else if (enLaTanda == TramoEnLaTanda.Paso)
-                                {
-                                    <span class="tramo-estado estado-exito">pasó</span>
-                                }
-                                else if (enLaTanda == TramoEnLaTanda.Pendiente)
-                                {
-                                    <span class="tramo-estado"></span>
-                                }
-                                else
-                                {
-                                    <span class="tramo-estado @clase" title="@tramo.Ultimo?.Motivo">@texto</span>
-                                }
-                            </div>
-                        }
-                        @if (_confirmandoTramo is { } pedido)
-                        {
-                            <div class="confirmacion">
-                                <p>Correr hasta <b>@NombreDelTramo(pedido)</b> graba de verdad en tu base local@(pedido.Hasta is null ? "" : ": el camino no lo declara entre los tramos que no graban"). ¿Correrlo igual?</p>
-                                <div class="acciones">
-                                    <button type="button" class="btn btn-primario" @onclick="() => CorrerTramo(pedido)">Correr y grabar</button>
-                                    <button type="button" class="btn btn-secundario" @onclick="() => _confirmandoTramo = null">Cancelar</button>
-                                </div>
-                            </div>
-                        }
+                        <ListaDeTramos Archivo="@archivoDelDetalle" Pedido="@_detalle.Pedido" Bloqueado="@(_detalle.Problema is not null)" ConAcciones="true"
+                                       Lento="_lento" Aislado="_aislado" Version="_ultimos" AlTerminar="AlTerminarTramos" />
                     </div>
                 }
             }
@@ -467,17 +360,27 @@
                 <div class="acciones">
                     <button type="button" class="btn btn-secundario" disabled="@(_pedido is null)" @onclick="VerPlan"
                             title="Antes de una tanda de varios casos: en qué orden y en qué olas corren, qué toca cada uno y cuál espera a cuál.">Ver el plan</button>
-                    <button type="button" class="btn btn-primario" disabled="@(_pedido is null || Servicio.Ocupado || NadaTildado())" @onclick="PedirCorrer"
-                            title="@(NadaTildado() ? "No hay ningún caso tildado en la carpeta." : null)">Correr</button>
+                    <button type="button" class="btn btn-primario" disabled="@(_pedido is null || Servicio.Ocupado || NadaTildado(_pedido))" @onclick="() => PedirCorrer(_pedido)"
+                            title="@(NadaTildado(_pedido) ? "No hay ningún caso tildado." : null)">Correr</button>
                 </div>
             }
 
             @if (_confirmandoCorrer is { } confirmacion)
             {
                 <div class="confirmacion">
-                    <p>Cada corrida graba de verdad en tu base local: @confirmacion.Graban de @confirmacion.Total casos graban. ¿Correr igual?</p>
+                    <p>Correr <b>@NombreDelPedido(confirmacion.Pedido)</b> graba de verdad en tu base local: @confirmacion.Graban de @confirmacion.Total casos graban. ¿Correr igual?</p>
+                    @if (confirmacion.Sql.Count > 0)
+                    {
+                        <p>Antes de sus tramos corren estos SQL:</p>
+                        <ul class="mono">
+                            @foreach (var sql in confirmacion.Sql)
+                            {
+                                <li>@sql</li>
+                            }
+                        </ul>
+                    }
                     <div class="acciones">
-                        <button type="button" class="btn btn-primario" @onclick="Correr">Correr y grabar</button>
+                        <button type="button" class="btn btn-primario" @onclick="() => Correr(confirmacion.Pedido)">Correr y grabar</button>
                         <button type="button" class="btn btn-secundario" @onclick="() => _confirmandoCorrer = null">Cancelar</button>
                     </div>
                 </div>
@@ -847,13 +750,14 @@
 @code {
     // El botón chico al lado del catálogo o de los permisos: corre el actualizador si hace falta y da los permisos.
     // El tooltip (el de la app, que sale del title) lleva el detalle del problema: no hay una línea roja aparte.
-    private RenderFragment<string> BotonActualizarSeguridad => detalle =>
-        @<button type="button" class="btn btn-secundario btn-chico" disabled="@(Servicio.Seguridad.Corriendo || Servicio.Ocupado)"
-                 title="@detalle"
-                 @onclick="ActualizarSeguridad">@if (Servicio.Seguridad.Corriendo)
+    // Un botón de Seguridad: deshabilitado mientras corre el otro o una tanda, o con el motivo que lo impide (va de tooltip).
+    private RenderFragment<(string Texto, Func<Task> Accion, string? Impide, string Ayuda)> BotonDeSeguridad => boton =>
+        @<button type="button" class="btn btn-secundario btn-chico" disabled="@(Servicio.Seguridad.Corriendo || Servicio.Ocupado || boton.Impide is not null)"
+                 title="@(boton.Impide ?? boton.Ayuda)"
+                 @onclick="boton.Accion">@if (Servicio.Seguridad.Corriendo && _botonDeSeguridad == boton.Texto)
                  {
                      <span class="girando" aria-hidden="true"></span>
-                 }@(Servicio.Seguridad.Corriendo ? "Actualizando…" : "Actualizar")</button>;
+                 }@boton.Texto</button>;
 
     // Lo que pasó en un caso de una corrida, desplegado debajo de su fila en Historial y fallas.
     private RenderFragment<ResultadoDeCaso> DetalleDelResultado => elegido =>

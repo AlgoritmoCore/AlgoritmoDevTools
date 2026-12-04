@@ -76,7 +76,7 @@ public static partial class SeguridadLocal
         }
         return new(false, $"El build de Seguridad espera el catálogo {corta}… y la base {configuracion.BaseLocal.Base} tiene "
             + (instalada.Length == 0 ? "ninguno" : $"{instalada[..Math.Min(8, instalada.Length)]}…")
-            + ": el menú va a fallar. Actualizalo con «Actualizar Seguridad».");
+            + ": el menú va a fallar. Actualizalo con «Update database».");
     }
 
     /// <summary>
@@ -140,7 +140,7 @@ public static partial class SeguridadLocal
         return $"El catálogo de autorización del código ({Path.GetFileName(archivoDelCodigo)}, cambiado el "
             + $"{File.GetLastWriteTime(archivoDelCodigo):dd/MM HH:mm}) no es el que tiene compilado el Seguridad que corre (build del "
             + $"{build:dd/MM HH:mm}): al entrar, el menú falla y la app se cae. Compilá Algoritmo.Seguridad.API y reiniciá «seguridad» "
-            + "en Tye; después, «Actualizar» publica el catálogo nuevo en la base.";
+            + "en Tye; después, «Update database» publica el catálogo nuevo en la base.";
     }
 
     /// <summary>Un recurso incrustado de una DLL .NET, leído sin cargarla; null si no lo tiene o no es una DLL .NET.</summary>
@@ -216,7 +216,7 @@ public static partial class SeguridadLocal
         }
         var muestra = string.Join(", ", faltan.Take(5)) + (faltan.Count > 5 ? $" y {faltan.Count - 5} más" : "");
         return new(false, $"A {quien} le faltan {faltan.Count} funcionalidades ({muestra}): esas pantallas abren con «No tiene acceso». "
-            + (general ? "Dáselas con «Actualizar Seguridad»." : $"No tiene el rol {RolGeneral}: asignale los permisos en Seguridad › Roles."), faltan, general);
+            + (general ? "Dáselas con «Dar permisos»." : $"No tiene el rol {RolGeneral}: asignale los permisos en Seguridad › Roles."), faltan, general);
     }
 
     /// <summary>

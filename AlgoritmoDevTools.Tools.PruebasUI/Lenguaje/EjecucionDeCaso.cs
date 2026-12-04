@@ -69,7 +69,13 @@ public sealed class EjecucionDeCaso
     /// <summary>Los rodeos que usó el caso, uno por paso: "DI-020 en «Elegir el Tipo Flete»".</summary>
     public List<string> Rodeos { get; } = [];
 
+    /// <summary>Las carpetas de <c>.planes</c> del incidente del caso (<see cref="IncidenteDelCaso"/>), donde también se buscan los .sql.</summary>
+    public IReadOnlyList<string> CarpetasDelIncidente { get; init; } = [];
+
     internal bool Saltando { get; set; }
+
+    /// <summary>Los SQL del arranque ya corrieron, antes de abrir la app (<see cref="Interprete.SqlAlEmpezarAsync"/>).</summary>
+    internal bool SqlAlEmpezarCorrido { get; set; }
 
     public event Action<string>? PasoCambiado;
 

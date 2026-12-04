@@ -58,6 +58,19 @@ public sealed partial class ServicioDePruebas
     public void BorrarCredenciales() => _sesion.BorrarCredenciales(Configuracion().UrlBase);
 
     /// <summary>
+    /// Descarta la sesión guardada y cierra el browser si nadie lo usa: la próxima tanda vuelve a entrar y la app arma el
+    /// menú con los permisos de ahora (lo arma al iniciar sesión). Un tramo retenido conserva su pestaña.
+    /// </summary>
+    public async Task DescartarSesionAsync()
+    {
+        _sesion.Borrar(Configuracion().UrlBase);
+        if (!Ocupado && _retenido is null)
+        {
+            await CerrarNavegadorAsync();
+        }
+    }
+
+    /// <summary>
     /// Login automático en el browser sin ventana, con las credenciales guardadas (cifradas con DPAPI). Se hace en un
     /// contexto limpio, con los campos del formulario de la app (los de <c>_pruebas-ui</c>, LoginAutomatico.cs), y se
     /// intenta <b>una sola vez</b>: el login bloquea el usuario después de varios intentos fallidos. Si falla, deja
