@@ -51,6 +51,13 @@ public sealed class LanzadorDevPs1
         exit $codigo
         """;
 
+    // La CLI de entrega escribe las etapas directamente en Console.Error, fuera de los streams de PowerShell.
+    private const string EnvoltorioConProgreso = """
+        $archivoDeProgreso = [IO.StreamWriter]::new($args[0] + '.stderr', $false, [Text.UTF8Encoding]::new($false))
+        $archivoDeProgreso.AutoFlush = $true
+        [Console]::SetError($archivoDeProgreso)
+        """ + "\n" + EnvoltorioConLog;
+
     // "Sólo faltantes": dev.ps1 acepta un solo -Domain, así que se corre db 31 -Domain una vez por dominio, en el orden
     // recibido, y se frena en el primero que falla. Va dentro del envoltorio con log, como cualquier acción desacoplada.
     private const string MigrarDominios = """
@@ -298,7 +305,7 @@ public sealed class LanzadorDevPs1
     /// Lanza dev.ps1 sin consola y sin atarlo a DevTools: no comparte la salida estándar, así que cerrar la aplicación
     /// no lo corta. Devuelve el PID; la salida queda en <paramref name="log"/>.
     /// </summary>
-    public static int IniciarDesacoplado(IEnumerable<string> argumentos, string log)
+    public static int IniciarDesacoplado(IEnumerable<string> argumentos, string log, bool capturarProgreso = false)
     {
         var psi = new ProcessStartInfo
         {
@@ -307,7 +314,10 @@ public sealed class LanzadorDevPs1
             CreateNoWindow = true,
             WorkingDirectory = RutasDeTrabajo.AlgoritmoCore
         };
-        foreach (var argumento in (string[])[.. ArgumentosBase(Script("ejecutar-dev-log.ps1", EnvoltorioConLog)), log, RutasDeTrabajo.DevScript, .. argumentos])
+        var envoltorio = capturarProgreso
+            ? Script("ejecutar-dev-progreso.ps1", EnvoltorioConProgreso)
+            : Script("ejecutar-dev-log.ps1", EnvoltorioConLog);
+        foreach (var argumento in (string[])[.. ArgumentosBase(envoltorio), log, RutasDeTrabajo.DevScript, .. argumentos])
         {
             psi.ArgumentList.Add(argumento);
         }

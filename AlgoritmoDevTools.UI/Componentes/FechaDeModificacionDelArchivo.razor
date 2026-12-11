@@ -1,0 +1,8 @@
+@if (Fecha is { } modificado)
+{
+    <p class="sub">Última modificación del archivo <time datetime="@modificado.ToString("O")">@modificado.ToString("dd/MM/yyyy HH:mm:ss")</time></p>
+}
+
+@code {
+    [Parameter, EditorRequired] public DateTime? Fecha { get; set; }
+}

@@ -54,10 +54,10 @@ public static class EjecucionDesacoplada
     /// <param name="argumentos">Los de dev.ps1; sus dos primeros también nombran el log.</param>
     /// <param name="lanzar">Otro lanzamiento en lugar de dev.ps1 (la restauración): recibe el log y devuelve el PID.</param>
     public static EstadoDeEjecucion Iniciar(string accion, string perfil, IReadOnlyList<string> argumentos, int? total, int previos = 0,
-        Func<string, int>? lanzar = null)
+        Func<string, int>? lanzar = null, string identificadorLog = "")
     {
         Directory.CreateDirectory(Carpeta);
-        var log = Path.Combine(Carpeta, $"{DateTime.Now:yyyyMMdd-HHmmss}-{argumentos.FirstOrDefault()}-{argumentos.ElementAtOrDefault(1)}.log");
+        var log = Path.Combine(Carpeta, $"{DateTime.Now:yyyyMMdd-HHmmss}-{argumentos.FirstOrDefault()}-{argumentos.ElementAtOrDefault(1)}{identificadorLog}.log");
         File.WriteAllText(log, string.Empty, new UTF8Encoding(false));
         var pid = lanzar is null ? LanzadorDevPs1.IniciarDesacoplado(argumentos, log) : lanzar(log);
         var estado = new EstadoDeEjecucion(accion, perfil, log, pid, DateTime.Now, total, previos);

@@ -1,0 +1,36 @@
+@using AlgoritmoDevTools.UI.Servicios
+@inject IJSRuntime JS
+@inject BarraDeEstado Barra
+
+@if (!string.IsNullOrWhiteSpace(Sql))
+{
+    <div>
+        <button type="button" class="btn btn-secundario" @onclick="Copiar">Copiar SQL</button>
+        <details class="salto-desplegable" open>
+            <summary>Ver código SQL</summary>
+            <pre>@Sql</pre>
+        </details>
+    </div>
+}
+else if (TextoVacio is not null)
+{
+    <p class="sub">@TextoVacio</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? Sql { get; set; }
+    [Parameter] public string? TextoVacio { get; set; }
+
+    private async Task Copiar()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", Sql);
+            Barra.Informar("SQL copiado al portapapeles.", "estado-exito");
+        }
+        catch (JSException)
+        {
+            Barra.Informar("No se pudo copiar el SQL al portapapeles.", "estado-advertencia");
+        }
+    }
+}

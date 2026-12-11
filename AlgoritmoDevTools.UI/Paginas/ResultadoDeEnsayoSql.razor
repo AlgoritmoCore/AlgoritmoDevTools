@@ -1,0 +1,258 @@
+@using AlgoritmoDevTools.Integrations.SoftCerealCore.Actualizaciones
+
+@if (!EnCurso && (UltimoLocal?.Trial?.RetainedDatabase ?? Ensayo?.RetainedDatabase ?? Historial.UltimaBaseConservada) is { } baseConservada)
+{
+    <div role="status">
+        <p class="linea-estado estado-exito">Base de ensayo conservada</p>
+        <dl class="salto-estados">
+            <div><dt>Servidor</dt><dd class="mono salto-ruta">@baseConservada.Server</dd></div>
+            <div><dt>Base de datos</dt><dd class="mono salto-ruta">@baseConservada.Database</dd></div>
+        </dl>
+    </div>
+}
+
+@if (EnCurso || Historial.Ultimo is not null)
+{
+    var ultimo = Historial.Ultimo;
+    var (etapas, actualizado) = EnCurso ? Avance
+        : PlanesDeActualizacionService.Progreso(ultimo!.Estado, ultimo.Datos);
+    @if (EnCurso || etapas.Length > 0)
+    {
+        <div role="status">
+            @if (actualizado is { } fecha)
+            {
+                <p class="sub">Última actualización <time datetime="@fecha.ToString("O")">@fecha.ToString("g")</time></p>
+            }
+            <dl class="salto-estados">
+                @foreach (var (id, etiqueta) in Instalacion ? EtapasInstalacion : EtapasSalto)
+                {
+                    var etapa = etapas.FirstOrDefault(item => item.Stage == id);
+                    <div>
+                        <dt>@etiqueta</dt>
+                        <dd class="@Clase(etapa?.Status)">
+                            @Estado(etapa?.Status, EnCurso)
+                            @if (etapa is not null)
+                            {
+                                <small>· @etapa.Message</small>
+                            }
+                        </dd>
+                    </div>
+                }
+            </dl>
+        </div>
+    }
+    @if (!EnCurso && ultimo is not null)
+    {
+        @if (ultimo.Datos?.Mode == "published" ||
+            (Instalacion && ultimo.Datos?.Path is { } ruta && EstadoCore?.Installation.Path is { } oficial &&
+             !string.Equals(ruta, oficial, StringComparison.OrdinalIgnoreCase)))
+        {
+            <p class="linea-estado @(ultimo.Aprobado ? "estado-exito" : "estado-error")">
+                @(ultimo.Datos?.Mode == "published" ? "Ensayo desde el tag" : "Ensayo en carpeta alternativa") · @(ultimo.Aprobado ? "Aprobado" : "Fallido")
+            </p>
+            @if (ultimo.Datos?.Sha256 is { } hash)
+            {
+                <p class="sub salto-ruta">SHA-256 <span class="mono">@hash</span></p>
+            }
+        }
+        <details class="salto-desplegable">
+            <summary>Registro del último ensayo desde DevTools</summary>
+            @if (ultimo.Datos?.Error is { } error)
+            {
+                <p class="linea-estado estado-error">@error</p>
+            }
+            <pre>@PlanesDeActualizacionService.LeerRegistro(ultimo.Estado)</pre>
+        </details>
+    }
+}
+
+@if (!EnCurso && Validacion is { } validacion)
+{
+    <section aria-label="Comparación de la instalación">
+        <p class="linea-estado @(validacion.Ok ? "estado-exito" : "estado-error")" role="status">
+            @(validacion.Ok ? "Comparación aprobada" : validacion.DifferenceCount == 0 ? "Comparación incompleta" : "Instalación ejecutada · comparación fallida")
+        </p>
+        @if (validacion.ReferenceDatabase is { Length: > 0 } referencia)
+        {
+            <p class="sub salto-ruta">Base de extracción <span class="mono">@referencia</span></p>
+        }
+        @if (validacion.Differences is { Length: > 0 } diferencias)
+        {
+            @foreach (var (id, etiqueta) in CategoriasDeInstalacion)
+            {
+                var categoria = diferencias.Where(item => item.Category == id).ToArray();
+                @if (categoria.Length > 0)
+                {
+                    <details class="salto-desplegable" open>
+                        <summary>@etiqueta · @categoria.Length</summary>
+                        <ul>
+                            @foreach (var diferencia in categoria)
+                            {
+                                <li class="salto-ruta"><strong>@TipoDeDiferencia(diferencia.Change)</strong> · <span class="mono">@diferencia.Object</span>
+                                    @if (diferencia.Detail is { Length: > 0 } detalle)
+                                    {
+                                        <small>· @detalle</small>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </details>
+                }
+            }
+            @if (diferencias.Length < validacion.DifferenceCount)
+            {
+                <p class="sub">Se muestran @diferencias.Length de @validacion.DifferenceCount diferencias.</p>
+            }
+        }
+    </section>
+}
+
+@if (!EnCurso && DiagnosticoDeCore is { } detalleSql)
+{
+    <div role="status" aria-label="Diagnóstico de SQL Server">
+        <p class="linea-estado estado-error">@detalleSql.Message @if (detalleSql.SqlNumber is { } numero) { <small>· SQL @numero</small> }</p>
+        @if (detalleSql.Object is { Length: > 0 } objeto)
+        {
+            <p class="mono salto-ruta">@objeto</p>
+        }
+        @if (detalleSql.Expected is { Length: > 0 } esperada)
+        {
+            <dl class="salto-estados">
+                <div><dt>Collation esperada</dt><dd class="mono salto-ruta">@esperada</dd></div>
+                <div><dt>Collation observada</dt><dd class="mono salto-ruta">@(detalleSql.Actual ?? "Sin valor")</dd></div>
+            </dl>
+        }
+    </div>
+}
+
+@if (!EnCurso && (EstadoCore is not null || BloqueadoPorSqlPersonalizado))
+{
+    <p class="linea-estado @ClaseDelResultado" role="status">@EtiquetaDelResultado</p>
+    @if (DiagnosticoDeCore is null && Diagnostico is { Length: > 0 } diagnostico)
+    {
+        <p class="sub">@diagnostico</p>
+    }
+    @if (BloqueadoPorSqlPersonalizado)
+    {
+        <p class="sub">Para incorporar el cambio, volvé a seleccionar el archivo en el plan, guardá el plan y generá y guardá upgrade.sql.</p>
+    }
+    @if (Vigente && Ensayo?.Ok == true && Git?.Status == "failed" && PuedeReintentar)
+    {
+        <button class="btn btn-secundario" disabled="@Ocupado" @onclick="() => Reintentar.InvokeAsync()">Reintentar agregado a Git</button>
+    }
+    @if (HuellaEnsayada is { } huella)
+    {
+        <p class="sub salto-ruta">SHA-256 del último ensayo <span class="mono">@huella</span>
+            @if (!Instalacion && EstadoCore?.Trial?.Mode == "checkout")
+            {
+                <span>· Archivo del checkout</span>
+            }
+        </p>
+    }
+    @if (Preparado is { Status: "ok" } preparado)
+    {
+        <details class="salto-desplegable">
+            <summary>@(EnIndice ? "Archivos agregados a Git" : "Último agregado registrado · índice actual sin acreditar") · @preparado.Branch</summary>
+            <ul>
+                @foreach (var archivo in preparado.Files)
+                {
+                    <li><span class="mono salto-ruta">@archivo.Path</span> <small class="mono salto-ruta">@archivo.Sha256</small></li>
+                }
+            </ul>
+        </details>
+    }
+    @if (Instalacion && EstadoCore?.Installation.LastFailure is { } falloRegistrado && !FalloLocal)
+    {
+        <details class="salto-desplegable">
+            <summary>Último fallo registrado por Core</summary>
+            <p class="sub">@falloRegistrado</p>
+        </details>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public HistorialDeEnsayos Historial { get; set; } = new(null, null);
+    [Parameter] public bool Instalacion { get; set; }
+    [Parameter] public bool EnCurso { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public EstadoDeConsolidacion? EstadoCore { get; set; }
+    [Parameter] public bool PuedeReintentar { get; set; }
+    [Parameter] public bool ConfiguracionPendiente { get; set; }
+    [Parameter] public (EtapaDeEnsayo[] Etapas, DateTime? Actualizado) Avance { get; set; } = ([], null);
+    [Parameter] public EventCallback Reintentar { get; set; }
+
+    private static readonly (string, string)[] EtapasSalto =
+        [("generate", "Generar SQL"), ("restore", "Restaurar copia de ensayo"), ("execute", "Ejecutar SQL"), ("git", "Agregar a Git")];
+    private static readonly (string, string)[] EtapasInstalacion =
+        [("verify", "Verificar referencia o paquete"), ("generate", "Generar SQL"), ("reference", "Capturar referencia"),
+            ("execute", "Ejecutar install.sql"), ("schema", "Comparar esquema"), ("permissions", "Comparar permisos"), ("data", "Comparar datos iniciales"),
+            ("artifact", "Guardar paquete"), ("git", "Agregar a Git")];
+    private static readonly (string, string)[] CategoriasDeInstalacion =
+        [("schema", "Esquema"), ("permissions", "Permisos"), ("data", "Datos iniciales")];
+
+    private static string TipoDeDiferencia(string cambio) => cambio switch
+    {
+        "missing" => "Falta",
+        "extra" => "Sobra",
+        _ => "Distinto"
+    };
+
+    private bool Vigente => !ConfiguracionPendiente && !BloqueadoPorSqlPersonalizado
+        && (Instalacion ? EstadoCore?.Installation.Current : EstadoCore?.Current) == true;
+    private bool EnIndice => Vigente && (Instalacion ? EstadoCore?.Installation.StagedCurrent : EstadoCore?.StagedCurrent) == true;
+    private ResultadoDeEnsayo? Ensayo => Instalacion ? EstadoCore?.Installation.Result?.Trial : EstadoCore?.Trial?.Result;
+    private string? HuellaEnsayada => Instalacion ? EstadoCore?.Installation.Result?.Sha256 : EstadoCore?.Trial?.Sha256;
+    private string? HuellaActual => Instalacion ? EstadoCore?.Installation.Sha256 : EstadoCore?.Sha256;
+    private ResultadoDeGit? Git => Instalacion ? EstadoCore?.Installation.Git : EstadoCore?.Git;
+    private ResultadoDeGit? Preparado => Instalacion ? EstadoCore?.Installation.Staged : EstadoCore?.Staged;
+    private ResultadoDeActualizacion? UltimoLocal => Historial.Ultimo?.Datos;
+    private ValidacionDeInstalacion? Validacion
+    {
+        get
+        {
+            if (!Instalacion) return null;
+            if (UltimoLocal is { Validation: { } alternativa, Path: { } ruta } && EstadoCore?.Installation.Path is { } oficial &&
+                !string.Equals(ruta, oficial, StringComparison.OrdinalIgnoreCase)) return alternativa;
+            var validacion = EstadoCore?.Installation.LastValidation ?? UltimoLocal?.Validation;
+            return string.Equals(validacion?.SqlSha256, HuellaActual, StringComparison.OrdinalIgnoreCase) ? validacion : null;
+        }
+    }
+    private bool BloqueadoPorSqlPersonalizado => !Instalacion
+        && Historial.Ultimo is { Codigo: not 0, Datos.ErrorCode: "custom-sql-changed" };
+
+    private bool FalloLocal => BloqueadoPorSqlPersonalizado || Historial.Ultimo is { Codigo: not 0, Aprobado: false }
+        && (UltimoLocal?.Sha256 is null || string.Equals(UltimoLocal.Sha256, HuellaActual, StringComparison.OrdinalIgnoreCase))
+        && !EnIndice && (!Vigente || Ensayo is null);
+
+    private string EtiquetaDelResultado => BloqueadoPorSqlPersonalizado ? "Ensayo bloqueado antes de restaurar la base"
+        : FalloLocal || (Vigente && Ensayo?.Ok == false) ? "Ensayo fallido"
+        : EnIndice ? "Agregado a Git"
+        : Vigente && Ensayo?.Ok == true ? Git?.Status == "failed" ? "Ensayo aprobado · pendiente de agregar a Git" : "Ensayo aprobado"
+        : HuellaActual is not null ? "Requiere nuevo ensayo" : "Todavía no hay un ensayo registrado.";
+
+    private string ClaseDelResultado => FalloLocal || (Vigente && Ensayo?.Ok == false) ? "estado-error"
+        : EnIndice || (Vigente && Ensayo?.Ok == true && Git?.Status != "failed") ? "estado-exito"
+        : "estado-advertencia";
+
+    private string? Diagnostico => (FalloLocal ? UltimoLocal?.Error ?? UltimoLocal?.Trial?.Message : null)
+        ?? (Vigente ? Git?.Error ?? EstadoCore?.Trial?.StageError ?? Ensayo?.Message : null);
+
+    private DiagnosticoSql? DiagnosticoDeCore => (FalloLocal ? UltimoLocal?.Diagnostic ?? UltimoLocal?.Trial?.Diagnostic : null)
+        ?? (Vigente && Ensayo is { Ok: false, Diagnostic: { } diagnostico } ? diagnostico : null);
+
+    private static string Estado(string? estado, bool enCurso) => estado switch
+    {
+        "running" => "En curso",
+        "ok" => "Completada",
+        "failed" => "Fallida",
+        "skipped" => "Omitida",
+        _ => enCurso ? "Pendiente" : "Omitida"
+    };
+
+    private static string? Clase(string? estado) => estado switch
+    {
+        "ok" => "estado-exito",
+        "failed" => "estado-error",
+        _ => null
+    };
+}

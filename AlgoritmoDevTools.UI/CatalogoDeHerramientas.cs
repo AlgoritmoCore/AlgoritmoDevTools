@@ -1,4 +1,4 @@
-﻿namespace AlgoritmoDevTools.UI;
+namespace AlgoritmoDevTools.UI;
 
 /// <summary>
 /// Una herramienta tal como la muestra el panel lateral.
@@ -43,6 +43,13 @@ public static class CatalogoDeHerramientas
             "Genera los comandos de migración del dominio elegido y actualiza la base del perfil con dev.ps1.",
             IconosSvg.Comandos,
             typeof(Paginas.CommandsMakerPagina)),
+
+        new HerramientaUI(
+            "PlanesDeActualizacion",
+            "Planes de actualización",
+            "Prepara y sella referencias y ensaya planes SQL de AlgoritmoCore.",
+            IconosSvg.ActualizarBase,
+            typeof(Paginas.PlanesDeActualizacionPagina)),
 
         // Model Drift Checker: oculto del panel, igual que su tarjeta en el inicio. La página
         // (Paginas.ModelDriftCheckerPagina) y su ícono siguen en el proyecto; para volver a

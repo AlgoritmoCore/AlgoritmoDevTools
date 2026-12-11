@@ -1,0 +1,964 @@
+@using AlgoritmoDevTools.Integrations.SoftCerealCore.Actualizaciones
+@using AlgoritmoDevTools.Integrations.SoftCerealCore.Perfiles
+@using AlgoritmoDevTools.UI.Servicios
+@implements IAsyncDisposable
+@inject IDialogosDelSistema Dialogos
+@inject BarraDeEstado Barra
+
+<TituloDePagina Texto="@(string.IsNullOrEmpty(_versionDestino) ? "Consolidar versión" : $"Consolidar versión {_versionDestino}")" />
+
+@{
+    var perfiles = Perfiles.ToArray();
+    var origen = _referencias.FirstOrDefault(item => item.Database == _referencia);
+    var candidata = perfiles.FirstOrDefault(item => item.Nombre == _perfilDestino);
+    var noDisponibles = _referencias.Where(item => item.Status != "sealed").ToArray();
+}
+
+<div class="planes-de-actualizacion">
+    <header class="salto-panel salto-cabecera">
+        <div>
+            <p class="sub salto-ruta">Rama <span class="mono">@(_checkout?.Rama is { Length: > 0 } rama ? rama : "Sin rama seleccionada")</span></p>
+            @if (_seccion == Seccion.Plan && !Publicada && CommitParaPlan is { } commitPlan)
+            {
+                <p class="sub salto-ruta">Commit del plan <span class="mono">@commitPlan</span></p>
+                @if (_checkout is { } checkout && commitPlan == checkout.Commit)
+                {
+                    <p class="sub">Versión declarada en el checkout <span class="mono">@checkout.Version</span></p>
+                }
+            }
+            else if (CommitDestino is { } commit)
+            {
+                <p class="sub salto-ruta">Commit destino <span class="mono">@commit</span></p>
+            }
+            @if (_estadoEntrega?.Source is { } fuente)
+            {
+                <p class="sub">Origen @fuente.Version</p>
+            }
+        </div>
+        <div class="salto-campo">
+            <label for="consolidacion-version">Versión destino</label>
+            <div class="salto-campo-con-accion">
+                <input id="consolidacion-version" class="campo mono" placeholder="2026.30.3" disabled="@(Ocupado || HayCambios)" @bind="_versionConsulta" />
+                <button class="btn btn-secundario" disabled="@(Ocupado || HayCambios)" @onclick="CambiarVersion">Cargar versión</button>
+            </div>
+        </div>
+    </header>
+
+    @if (Publicada)
+    {
+        <p class="linea-estado" role="status">Versión publicada · solo lectura</p>
+    }
+    else if (_estadoEntrega?.Publication is { Status: "unknown" } publicacion)
+    {
+        <p class="linea-estado estado-advertencia" role="status">@publicacion.Message</p>
+    }
+    @if (_errorEstado is not null || _errorCheckout is not null)
+    {
+        <p class="linea-estado estado-error" role="status">@(_errorEstado ?? _errorCheckout)</p>
+    }
+    <nav class="salto-pestanas" aria-label="Tareas de la versión">
+        <button class="btn @(_seccion == Seccion.Plan ? "seleccionada" : null)" aria-pressed="@(_seccion == Seccion.Plan ? "true" : "false")" @onclick="MostrarRevision">Planear</button>
+        <button class="btn @(_seccion == Seccion.Ensayo ? "seleccionada" : null)" aria-pressed="@(_seccion == Seccion.Ensayo ? "true" : "false")" @onclick="MostrarEnsayo">Preparar SQL</button>
+        <button class="btn @(_seccion == Seccion.Preparacion ? "seleccionada" : null)" aria-pressed="@(_seccion == Seccion.Preparacion ? "true" : "false")" @onclick="MostrarPreparacion">Preparar referencia</button>
+    </nav>
+
+    @if (_desacoplada is { } tarea)
+    {
+        <div class="salto-progreso salto-grupo-acciones">
+            <span role="status"><span class="girando" aria-hidden="true"></span> @tarea.Accion…</span>
+            <button class="btn btn-secundario" @onclick="Cancelar">Cancelar operación</button>
+        </div>
+    }
+    else if (_ejecucion is not null && !_comparando)
+    {
+        <div class="salto-progreso salto-grupo-acciones">
+            <span role="status"><span class="girando" aria-hidden="true"></span> @Barra.Mensaje</span>
+            @if (!_aplicandoReinicio)
+            {
+                <button class="btn btn-secundario" @onclick="Cancelar">Cancelar operación</button>
+            }
+        </div>
+    }
+
+    @if (_seccion == Seccion.Ensayo)
+    {
+        var claseColumnas = _prepararActualizador && _prepararInstalador ? null : "salto-campos-unico";
+        <section class="salto-panel" aria-labelledby="consolidacion-ensayo">
+            <h2 id="consolidacion-ensayo">Preparar SQL</h2>
+            <div class="salto-campos salto-selectores-entrega @claseColumnas" role="group" aria-label="Entregables SQL">
+                <label class="salto-confirmacion">
+                    <input type="checkbox" disabled="@Ocupado" @bind="_prepararActualizador" @bind:after="GuardarContexto" />
+                    <span>Actualizador desde una versión anterior</span>
+                </label>
+                <label class="salto-confirmacion">
+                    <input type="checkbox" disabled="@Ocupado" @bind="_prepararInstalador" @bind:after="GuardarContexto" />
+                    <span>Instalador desde cero</span>
+                </label>
+            </div>
+            @if (!_prepararActualizador && !_prepararInstalador)
+            {
+                <p class="sub">No hay entregables SQL seleccionados.</p>
+            }
+            <div class="salto-campos @claseColumnas">
+                @if (_prepararActualizador)
+                {
+                <article class="salto-columna" aria-labelledby="ensayo-actualizacion">
+                    @{ var haySqlEnCheckout = _estadoEntrega?.Sha256 is not null; }
+                    <h3 id="ensayo-actualizacion">Actualización a la versión</h3>
+                    <p class="sub">@(_estadoEntrega?.Source is { } origenEnsayo ? $"{origenEnsayo.Version} → {_versionDestino}" : "Aplica el salto a una copia descartable de la base de origen.")</p>
+                    @if (ReferenciaCambio && !Publicada)
+                    {
+                        <p class="linea-estado estado-advertencia">
+                            Cambió la referencia sellada. Volvé a compararla desde Planear antes de regenerar el SQL.
+                        </p>
+                        <button class="btn btn-secundario" @onclick="MostrarRevision">Ir a Planear</button>
+                    }
+                    <section class="salto-bloque-sql" aria-labelledby="ensayo-sql-plan">
+                        @{ var guardado = _sql?.DraftId is { } draft && draft == _draftGuardado; }
+                        <h4 id="ensayo-sql-plan">SQL del plan</h4>
+                        <div class="salto-grupo-acciones">
+                            <button class="btn btn-secundario" disabled="@(Ocupado || _rutaPlan is null || HayCambios)"
+                                    @onclick="GenerarSqlDelPlan">@(_sql?.Sql is null ? "Generar SQL del plan" : "Regenerar vista previa")</button>
+                            <button class="btn btn-secundario" @onclick="MostrarRevision">Revisar plan</button>
+                            @if (Editable && _planVersionable)
+                            {
+                                <button class="btn btn-primario" disabled="@(!PuedeGuardarSql || (RequiereConfirmarReemplazo && !_reemplazarSql))"
+                                        @onclick="GuardarSqlDelPlan">@(CoincideSqlDelPlanConCheckout ? "Asociar upgrade.sql al plan" : haySqlEnCheckout ? "Reemplazar upgrade.sql" : "Guardar upgrade.sql")</button>
+                            }
+                        </div>
+                        @if (guardado)
+                        {
+                            <p class="sub" role="status">@(_guardadoSinReescribir
+                                ? "upgrade.sql quedó asociado al plan actual. El archivo conserva su fecha de modificación."
+                                : "Vista previa guardada en upgrade.sql.")</p>
+                        }
+                        else if (CoincideSqlDelPlanConCheckout)
+                        {
+                            <p class="sub">La vista previa coincide con el SQL del checkout. Asociarlo registra esa coincidencia y conserva el archivo tal como está.</p>
+                        }
+                        @if (PuedeGuardarSql && RequiereConfirmarReemplazo)
+                        {
+                            <label class="salto-confirmacion">
+                                <input type="checkbox" @bind="_reemplazarSql" />
+                                <span>Confirmo reemplazar los cambios hechos por fuera de DevTools</span>
+                            </label>
+                        }
+                        @if (_sql is { } preview)
+                        {
+                            @foreach (var problema in preview.Problems)
+                            {
+                                <p class="linea-estado estado-advertencia">@problema.Object · @problema.Message</p>
+                            }
+                            @if (preview.Sql is not null)
+                            {
+                                <details class="salto-desplegable" open="@(!guardado)">
+                                    <summary>Vista previa del SQL</summary>
+                                    <p class="sub salto-ruta">SHA-256 <span class="mono">@preview.Sha256</span></p>
+                                    @foreach (var paso in preview.VersionSteps)
+                                    {
+                                        <details class="salto-desplegable">
+                                            <summary>@paso.Label · @(paso.Included ? "Incluido" : "Excluido")</summary>
+                                            <p class="mono salto-ruta">@paso.Source @paso.Commit</p>
+                                            @if (paso.Sql is not null)
+                                            {
+                                                <BloqueSql Sql="@paso.Sql" />
+                                            }
+                                        </details>
+                                    }
+                                    <BloqueSql Sql="@preview.Sql" />
+                                </details>
+                            }
+                        }
+                        @if (!Publicada && !_planVersionable)
+                        {
+                            <p class="sub">Generá el plan oficial de la versión para poder guardar y ensayar su SQL.</p>
+                        }
+                        else if (!Publicada && !haySqlEnCheckout)
+                        {
+                            <p class="sub">Guardá el SQL revisado como upgrade.sql para habilitar su ensayo.</p>
+                        }
+                    </section>
+                    @if (haySqlEnCheckout && _estadoEntrega is { Sha256: { } huella } entrega)
+                    {
+                        <section class="salto-bloque-sql" aria-labelledby="ensayo-sql-checkout">
+                            <h4 id="ensayo-sql-checkout">SQL del checkout</h4>
+                            <p class="mono salto-ruta">@entrega.Path</p>
+                            <FechaDeModificacionDelArchivo Fecha="@LeerFechaDeModificacion(entrega.Path)" />
+                            <p class="sub salto-ruta">SHA-256 <span class="mono">@huella</span></p>
+                            @if (entrega.SqlEditado)
+                            {
+                                <p class="linea-estado estado-advertencia">Editado después de generar</p>
+                            }
+                            @if (SqlDeUnPlanAnterior)
+                            {
+                                <p class="linea-estado estado-advertencia">
+                                    El plan cambió desde el último guardado del SQL. Generá una vista previa y guardala o asociá el archivo existente si coincide, antes de agregar el ensayo a Git.
+                                </p>
+                            }
+                            @if (entrega.CollationMigrationRequired)
+                            {
+                                <p class="linea-estado estado-advertencia">Generá y guardá el SQL del plan con la regla de conservación de collation antes de agregarlo a Git.</p>
+                            }
+                            @if (!Publicada)
+                            {
+                                <label class="salto-campo">Perfil de ensayo
+                                    <select class="campo" disabled="@Ocupado" @bind="_perfilEnsayo" @bind:after="GuardarContexto">
+                                        <option value="">Configurado en Core</option>
+                                        @foreach (var perfil in perfiles)
+                                        {
+                                            <option value="@perfil.Nombre">@perfil.Nombre · @perfil.Servidor</option>
+                                        }
+                                    </select>
+                                </label>
+                                <label class="salto-confirmacion">
+                                    <input type="checkbox" disabled="@Ocupado" @bind="_agregarSaltoAGit" />
+                                    <span>Agregar los archivos al índice de Git si el ensayo se aprueba</span>
+                                </label>
+                                <label class="salto-confirmacion">
+                                    <input type="checkbox" disabled="@Ocupado" @bind="_conservarBaseSalto" />
+                                    <span>Conservar la base si el ensayo se aprueba</span>
+                                </label>
+                            }
+                            <div class="salto-grupo-acciones">
+                                @if (!Publicada)
+                                {
+                                    <button class="btn btn-primario" disabled="@(!PuedeUsarSqlActual)" @onclick="() => EnsayarSqlDelCheckout()">Ensayar este archivo</button>
+                                }
+                                <button class="btn btn-secundario" disabled="@Ocupado" @onclick="VerSqlDelCheckout">Ver SQL</button>
+                                <button class="btn btn-secundario" @onclick="() => AbrirCarpetaDe(entrega.Path)">Abrir carpeta</button>
+                            </div>
+                            @if (_sqlDelCheckout is not null)
+                            {
+                                <BloqueSql Sql="@_sqlDelCheckout" />
+                            }
+                            @if (entrega.Trial?.StageError is { } problema && !entrega.Current)
+                            {
+                                <p class="sub">@problema</p>
+                            }
+                        </section>
+                    }
+                    @if (Publicada)
+                    {
+                        <label class="salto-campo">Perfil de ensayo
+                            <select class="campo" disabled="@Ocupado" @bind="_perfilEnsayo" @bind:after="GuardarContexto">
+                                <option value="">Configurado en Core</option>
+                                @foreach (var perfil in perfiles)
+                                {
+                                    <option value="@perfil.Nombre">@perfil.Nombre · @perfil.Servidor</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="salto-confirmacion">
+                            <input type="checkbox" disabled="@Ocupado" @bind="_conservarBaseSalto" />
+                            <span>Conservar la base si el ensayo se aprueba</span>
+                        </label>
+                        <button class="btn btn-primario" disabled="@Ocupado" @onclick="() => EnsayarPublicado(false)">Ensayar actualización publicada</button>
+                    }
+                    <ResultadoDeEnsayoSql Historial="@_salto" EstadoCore="@_estadoEntrega" Ocupado="@Ocupado"
+                        Avance="@_avance" EnCurso="@(_desacoplada?.Accion == PlanesDeActualizacionService.AccionEnsayar)"
+                        ConfiguracionPendiente="@HayCambios" PuedeReintentar="@PuedeUsarSqlActual" Reintentar="ReintentarSalto" />
+                </article>
+                }
+
+                @if (_prepararInstalador)
+                {
+                <article class="salto-columna" aria-labelledby="ensayo-instalacion">
+                    <h3 id="ensayo-instalacion">Instalación de la versión</h3>
+                    @if (!Publicada)
+                    {
+                        <h4>Base para generar el instalador</h4>
+                        @if (_actaInstalacion is { } acta)
+                        {
+                            @if (ActaVigente)
+                            {
+                                <p class="linea-estado estado-exito">Base lista para generar install.sql</p>
+                            }
+                            else
+                            {
+                                <p class="linea-estado estado-advertencia">La base cargada corresponde a otro commit o versión.</p>
+                            }
+                            <p class="sub salto-ruta">@acta.Server · @acta.Database</p>
+                            <details class="salto-desplegable">
+                                <summary>Detalles de la preparación</summary>
+                                <p class="sub salto-ruta">Commit del acta <span class="mono">@acta.Commit</span></p>
+                                <p class="mono salto-ruta">@_rutaActa</p>
+                            </details>
+                        }
+                        else
+                        {
+                            <p class="sub">Core prepara una base limpia con el commit actual. De ahí extrae el esquema, los permisos y los datos iniciales.</p>
+                        }
+                        <div class="salto-grupo-acciones">
+                            <button class="btn btn-secundario" disabled="@(!PuedePrepararInstalacion)" @onclick="PrepararInstalacionDelCheckout">Crear base para generar install.sql</button>
+                            @if (_preparacion is { SourceMode: "consolidation", Prepared: true, Sealed: false, Report: not null })
+                            {
+                                <button class="btn btn-secundario" disabled="@Ocupado" @onclick="SellarPreparada">Reintentar sellado</button>
+                            }
+                            <button class="btn btn-secundario" disabled="@Ocupado" @onclick="ElegirActa">Usar una base ya preparada</button>
+                        </div>
+                        @if (_errorAlIniciarBase is { } errorInicio)
+                        {
+                            <p class="linea-estado estado-error" role="alert">@errorInicio</p>
+                        }
+                        else if (_baseParaInstalacion is { } baseSql)
+                        {
+                            var servidorBase = baseSql.Datos?.Server ?? perfiles.FirstOrDefault(perfil => perfil.Nombre == baseSql.Estado.Perfil)?.Servidor;
+                            @if (baseSql.Codigo is null)
+                            {
+                                <p class="linea-estado" role="status">Creando la base para extraer el SQL. Cuando quede lista, podés generar install.sql.</p>
+                            }
+                            else if (baseSql.Codigo != 0)
+                            {
+                                var mensajeBase = baseSql.Datos?.Error ?? (baseSql.Codigo == -1
+                                    ? "La preparación se interrumpió y Core no confirmó que la base se haya creado."
+                                    : "La preparación de la base falló. Revisá la salida de dev.ps1.");
+                                <p class="linea-estado estado-error" role="alert">@mensajeBase</p>
+                            }
+                            @if (baseSql.Codigo != 0 && baseSql.Catalogo is { } nombreBase)
+                            {
+                                <p class="sub salto-ruta">Destino solicitado · @servidorBase · @nombreBase</p>
+                            }
+                            @if (baseSql.Codigo is not null and not 0)
+                            {
+                                <details class="salto-desplegable">
+                                    <summary>Registro de la preparación</summary>
+                                    <p class="mono salto-ruta">@baseSql.Estado.Log</p>
+                                </details>
+                            }
+                        }
+                    }
+                    <label class="salto-agrupar">Perfil administrativo
+                        <select class="campo" disabled="@Ocupado" @bind="_perfilInstalacion" @bind:after="GuardarContexto">
+                            <option value="">Elegí un perfil</option>
+                            @foreach (var perfil in perfiles)
+                            {
+                                <option value="@perfil.Nombre">@perfil.Nombre · @perfil.Servidor</option>
+                            }
+                        </select>
+                    </label>
+                    @if (Publicada)
+                    {
+                        <label class="salto-confirmacion">
+                            <input type="checkbox" disabled="@Ocupado" @bind="_conservarBaseInstalacion" />
+                            <span>Conservar la base si el ensayo se aprueba</span>
+                        </label>
+                        <button class="btn btn-primario" disabled="@(Ocupado || _perfilInstalacion.Length == 0)" @onclick="() => EnsayarPublicado(true)">Ensayar instalación publicada</button>
+                    }
+                    else
+                    {
+                        <details class="salto-desplegable">
+                            <summary>Pasos automáticos de la instalación</summary>
+                            @foreach (var (id, etiqueta) in Catalogos)
+                            {
+                                <div><label class="salto-confirmacion">
+                                    <input type="checkbox" checked="@(!_exclusionesInstalacion.Contains(id))" disabled="@(!Editable || Ocupado)"
+                                           @onchange="evento => CambiarCatalogoDeInstalacion(id, evento.Value is true)" />
+                                    <span>@etiqueta</span>
+                                </label></div>
+                                @if (_estadoEntrega?.Installation.VersionSteps?.FirstOrDefault(paso => paso.Id == id) is { } pasoInstalado && pasoInstalado.Source is not null)
+                                {
+                                    <p class="mono salto-ruta">@pasoInstalado.Source
+                                        @if (pasoInstalado.Sha256 is { } huellaDelPaso)
+                                        {
+                                            <span>· @huellaDelPaso</span>
+                                        }
+                                    </p>
+                                }
+                            }
+                            @if (_exclusionesInstalacion.Contains("authorization") && !_exclusionesInstalacion.Contains("roles"))
+                            {
+                                <p class="linea-estado estado-advertencia">Roles iniciales requiere el catálogo de autorización.</p>
+                            }
+                            @if (_exclusionesModificadas)
+                            {
+                                <p class="sub">Generá el SQL para aplicar esta selección.</p>
+                            }
+                        </details>
+                        <section class="salto-bloque-sql">
+                            <h4>SQL del instalador</h4>
+                            @if (!Ocupado && MotivoParaNoGenerarInstalador is { } motivoGeneracion)
+                            {
+                                <p class="sub" role="status">@motivoGeneracion</p>
+                            }
+                            @if (PuedeGenerarInstalador && _estadoEntrega?.Installation.SqlEditado == true)
+                            {
+                                <label class="salto-confirmacion">
+                                    <input type="checkbox" @bind="_reemplazarSqlInstalacion" />
+                                    <span>Confirmo reemplazar los cambios externos de install.sql</span>
+                                </label>
+                            }
+                            <button class="btn btn-secundario"
+                                    disabled="@(!PuedeGenerarInstalador || (_estadoEntrega?.Installation.SqlEditado == true && !_reemplazarSqlInstalacion))"
+                                    @onclick="GenerarInstalador">Generar install.sql</button>
+                        </section>
+                        <section class="salto-bloque-sql">
+                            <h4>Ensayo del archivo del checkout</h4>
+                            @if (_estadoEntrega?.Installation is { Sha256: { } huellaInstalacion } sqlInstalacion)
+                            {
+                                <p class="mono salto-ruta">@sqlInstalacion.Path</p>
+                                <FechaDeModificacionDelArchivo Fecha="@LeerFechaDeModificacion(sqlInstalacion.Path)" />
+                                <p class="sub salto-ruta">SHA-256 <span class="mono">@huellaInstalacion</span></p>
+                                @if (sqlInstalacion.SqlEditado)
+                                {
+                                    <p class="linea-estado @(sqlInstalacion.Current ? "estado-exito" : "estado-advertencia")">@(sqlInstalacion.Current
+                                        ? "SQL editado · ensayo aprobado" : "SQL editado · requiere ensayo")</p>
+                                }
+                                <div class="salto-grupo-acciones">
+                                    <button class="btn btn-secundario" disabled="@Ocupado" @onclick="VerSqlDeInstalacion">Ver SQL</button>
+                                    <button class="btn btn-secundario" @onclick="() => AbrirCarpetaDe(sqlInstalacion.Path)">Abrir carpeta</button>
+                                </div>
+                                @if (_sqlDeInstalacion is not null)
+                                {
+                                    <BloqueSql Sql="@_sqlDeInstalacion" />
+                                }
+                            }
+                            <label class="salto-confirmacion">
+                                <input type="checkbox" disabled="@Ocupado" @bind="_agregarInstalacionAGit" />
+                                <span>Agregar los archivos al índice de Git si el ensayo se aprueba</span>
+                            </label>
+                            <label class="salto-confirmacion">
+                                <input type="checkbox" disabled="@Ocupado" @bind="_conservarBaseInstalacion" />
+                                <span>Conservar la base si el ensayo se aprueba</span>
+                            </label>
+                            @if (!Ocupado && MotivoParaNoEnsayarInstalacion is { } motivoInstalacion)
+                            {
+                                <p class="linea-estado estado-advertencia" id="ensayo-instalacion-bloqueo" role="status">@motivoInstalacion</p>
+                            }
+                            <button class="btn btn-primario" disabled="@(!PuedeEnsayarInstalacion)"
+                                    aria-describedby="@(!Ocupado && MotivoParaNoEnsayarInstalacion is not null ? "ensayo-instalacion-bloqueo" : null)"
+                                    @onclick="() => EnsayarInstalacion()">Ensayar install.sql del checkout</button>
+                        </section>
+                        @if (!_agregarInstalacionAGit && ActaVigente)
+                        {
+                            <details class="salto-desplegable">
+                                <summary>Carpeta de salida</summary>
+                                <p class="mono salto-ruta">@(_salidaInstalacion ?? _estadoEntrega?.Installation.Path)</p>
+                                <button class="btn btn-secundario" disabled="@Ocupado" @onclick="ElegirSalidaInstalacion">Elegir carpeta alternativa</button>
+                                @if (_salidaInstalacion is not null)
+                                {
+                                    <button class="btn btn-secundario" disabled="@Ocupado" @onclick="() => _salidaInstalacion = null">Usar salida del checkout</button>
+                                    <button class="btn btn-secundario" disabled="@(!PuedeGenerarInstalador)" @onclick="EnsayarInstaladorAlternativo">Generar y ensayar en carpeta alternativa</button>
+                                }
+                            </details>
+                        }
+                    }
+                    <ResultadoDeEnsayoSql Historial="@_instalacion" EstadoCore="@_estadoEntrega" Instalacion="true" Ocupado="@Ocupado"
+                        Avance="@_avance" EnCurso="@(_desacoplada?.Accion == PlanesDeActualizacionService.AccionInstalar)"
+                        ConfiguracionPendiente="@_exclusionesModificadas" PuedeReintentar="@(PuedeEnsayarInstalacion && !_exclusionesModificadas)"
+                        Reintentar="() => EnsayarInstalacion(true)" />
+                </article>
+                }
+            </div>
+            @if (!Publicada)
+            {
+                <section class="salto-bloque-sql salto-reinicio" aria-label="Reiniciar preparación de la versión">
+                    @if (!_mostrarReinicio)
+                    {
+                        <button class="btn btn-secundario" disabled="@(!Editable || Ocupado)" @onclick="AbrirReinicio">Reiniciar preparación de la versión…</button>
+                        @if (_respaldoReinicio is { } respaldo)
+                        {
+                            <p class="linea-estado estado-exito" role="status">Se reinició la preparación de @_versionDestino.</p>
+                            <p class="sub">Copia de recuperación en <span class="mono">@respaldo</span></p>
+                        }
+                    }
+                    else
+                    {
+                        <h3>Reiniciar preparación de @_versionDestino</h3>
+                        <p class="sub">El reinicio afecta los archivos de preparación y los resultados de ensayo de esta versión.</p>
+                        <label class="salto-confirmacion">
+                            <input type="checkbox" disabled="@(!Editable || Ocupado)" @bind="_conservarPlanReinicio" @bind:after="PrevisualizarReinicio" />
+                            <span>Conservar el plan</span>
+                        </label>
+                        @if (!_conservarPlanReinicio && HayCambios)
+                        {
+                            <p class="linea-estado estado-advertencia" role="status">Guardá o descartá las decisiones pendientes del plan para poder quitarlo.</p>
+                        }
+                        @if (_vistaReinicio is { Changes.Length: > 0 } vista)
+                        {
+                            <div class="salto-tabla-contenedor">
+                                <table class="salto-tabla" aria-label="Archivos afectados por el reinicio">
+                                    <thead>
+                                        <tr><th scope="col">Archivo</th><th scope="col">Checkout</th><th scope="col">Índice de Git</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var cambio in vista.Changes)
+                                        {
+                                            <tr>
+                                                <th scope="row" class="mono salto-ruta">@cambio.Path</th>
+                                                <td>@(cambio.CheckoutAction switch { "remove" => "Quitar archivo", "restore" => "Restaurar desde HEAD", _ => "Sin cambios" })</td>
+                                                <td>@(cambio.IndexAction switch { "remove" => "Quitar del índice", "restore" => "Restaurar desde HEAD", _ => "Sin cambios" })</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        else if (_vistaReinicio is not null)
+                        {
+                            <p class="sub" role="status">No hay archivos por quitar o restaurar.</p>
+                        }
+                        @if (!Ocupado && _errorReinicio is not null)
+                        {
+                            <p class="linea-estado estado-error" role="alert">@_errorReinicio</p>
+                        }
+                        <div class="salto-grupo-acciones">
+                            <button class="btn btn-secundario" disabled="@Ocupado" @onclick="CerrarReinicio">Cerrar vista previa</button>
+                            <button class="btn btn-secundario" disabled="@(!Editable || Ocupado)" @onclick="PrevisualizarReinicio">Actualizar vista previa</button>
+                            <button class="btn btn-primario" disabled="@(!PuedeConfirmarReinicio)" @onclick="ConfirmarReinicio">Confirmar reinicio</button>
+                        </div>
+                    }
+                </section>
+            }
+        </section>
+    }
+    else if (_seccion == Seccion.Preparacion)
+    {
+        <section class="salto-panel salto-formulario" aria-labelledby="sello-destino">
+            <h2 id="sello-destino">Versión y destino</h2>
+            <fieldset disabled="@Ocupado">
+                <div class="salto-campos salto-campos-sello">
+                    <div class="salto-campo">
+                        <label for="sello-tag">Origen de la versión</label>
+                        <div class="salto-campo-con-accion">
+                            <select id="sello-tag" class="campo" @bind="_tag" @bind:after="InvalidarConfirmacion">
+                                <option value="">Elegí un origen</option>
+                                @if (_checkout is { } checkout)
+                                {
+                                    <option value="@OrigenCheckout">Commit del checkout · @checkout.Version</option>
+                                }
+                                @foreach (var tag in _tags)
+                                {
+                                    <option value="@tag.Ref">@tag.Version · @tag.Commit[..12]</option>
+                                }
+                            </select>
+                            <button class="btn btn-secundario" @onclick="CargarTags">Actualizar tags</button>
+                        </div>
+                        @if (_tag == OrigenCheckout && _checkout is { } revision)
+                        {
+                            <p class="sub salto-ruta">HEAD <span class="mono">@revision.Commit</span></p>
+                            <button class="btn btn-secundario" @onclick="CambiarVersion">Actualizar checkout</button>
+                        }
+                        else if (_errorCheckout is not null)
+                        {
+                            <p class="linea-estado estado-error">@_errorCheckout</p>
+                            <button class="btn btn-secundario" @onclick="CambiarVersion">Reintentar checkout</button>
+                        }
+                    </div>
+                    <div class="salto-campo">
+                        <label for="sello-perfil">Perfil de preparación</label>
+                        <select id="sello-perfil" class="campo" @bind="_perfilSello" @bind:after="CambiarPerfilSello">
+                            <option value="">@(ServidorBuilding is { } servidor ? $"Building configurado · {servidor}" : "Building configurado")</option>
+                            @foreach (var perfil in perfiles)
+                            {
+                                <option value="@perfil.Nombre">@perfil.Nombre · @perfil.Servidor</option>
+                            }
+                        </select>
+                        @if (_perfilSello.Length == 0 && ServidorBuilding is null && !Ocupado)
+                        {
+                            <p class="sub">No se pudo identificar el servidor de building.</p>
+                            <button class="btn btn-secundario" @onclick="ConsultarServidorBuilding">Actualizar Building</button>
+                        }
+                    </div>
+                    <div class="salto-campo">
+                        <label for="sello-catalogo">Catálogo nuevo</label>
+                        <input id="sello-catalogo" class="campo mono" @bind="_catalogoNuevo" @bind:after="InvalidarConfirmacion" />
+                    </div>
+                </div>
+                @if (_errorTags is not null && _tag != OrigenCheckout)
+                {
+                    <p class="linea-estado estado-error">@_errorTags</p>
+                }
+                <div class="salto-pie salto-grupo-acciones">
+                    <label class="salto-confirmacion">
+                        <input type="checkbox" @bind="_confirmarDestino" disabled="@(_perfilSello.Length == 0 && ServidorBuilding is null)" />
+                        <span>Confirmo el destino de preparación</span>
+                    </label>
+                    <button class="btn btn-secundario" disabled="@(!PuedePreparar)" @onclick="() => Preparar(sellar: false)">Preparar sin sellar</button>
+                    <button class="btn btn-primario" disabled="@(!PuedePreparar)" @onclick="() => Preparar(sellar: true)">Preparar y sellar</button>
+                </div>
+            </fieldset>
+        </section>
+
+        @if (_preparacion is { } preparacion)
+        {
+            <section class="salto-panel salto-formulario" aria-labelledby="sello-resultado">
+                <header class="salto-cabecera">
+                    <div>
+                        <h2 id="sello-resultado">Resultado de la preparación</h2>
+                        @if (preparacion.Database is { } catalogo)
+                        {
+                            <p class="mono salto-ruta">@catalogo</p>
+                        }
+                    </div>
+                    @if (preparacion.Prepared && !preparacion.Sealed)
+                    {
+                        <button class="btn btn-primario" disabled="@Ocupado" @onclick="SellarPreparada">@(preparacion.Error is null ? "Sellar referencia" : "Reintentar sellado")</button>
+                    }
+                </header>
+                <dl class="salto-estados">
+                    <div><dt>Preparación</dt><dd class="@(preparacion.Prepared ? "estado-exito" : "estado-advertencia")">@(preparacion.Prepared ? "Completa" : "Pendiente o fallida")</dd></div>
+                    <div><dt>Sello</dt><dd class="@(preparacion.Sealed ? "estado-exito" : "estado-advertencia")">@(preparacion.Sealed ? "Verificado" : preparacion.Prepared && preparacion.Error is null ? "Sin sellar · base en escritura" : "Pendiente o fallido")</dd></div>
+                </dl>
+                @if (preparacion.Error is { Length: > 0 } error)
+                {
+                    <p class="linea-estado estado-error">@error</p>
+                }
+                @if (preparacion.Report is not null || preparacion.Log is not null)
+                {
+                    <details class="salto-desplegable">
+                        <summary>Acta y registro</summary>
+                        @if (preparacion.Report is { } acta && preparacion.Prepared)
+                        {
+                            <p>Acta <span class="mono salto-ruta">@acta</span></p>
+                        }
+                        @if (preparacion.Log is { } registro)
+                        {
+                            <p>Registro <span class="mono salto-ruta">@registro</span></p>
+                        }
+                    </details>
+                }
+            </section>
+        }
+    }
+    else
+    {
+        <section class="salto-panel salto-formulario" aria-labelledby="salto-configuracion">
+            <header class="salto-cabecera">
+                <h2 id="salto-configuracion">Configuración del salto</h2>
+                <div class="salto-grupo-acciones">
+                    @if (_rutaPlan is not null)
+                    {
+                        <button class="btn btn-secundario" aria-expanded="@(_mostrarConfiguracion ? "true" : "false")" aria-controls="salto-campos"
+                                @onclick="() => _mostrarConfiguracion = !_mostrarConfiguracion">@(_mostrarConfiguracion ? "Ocultar opciones" : "Cambiar origen o destino")</button>
+                    }
+                    <button class="btn btn-secundario" disabled="@(Ocupado || HayCambios)" @onclick="Abrir">Abrir plan</button>
+                </div>
+            </header>
+            @if (!Publicada && _planVersionable)
+            {
+                <div class="salto-grupo-acciones">
+                    @if (ReferenciaCambio)
+                    {
+                        <p class="linea-estado estado-advertencia">La referencia sellada cambió desde que se guardó el plan.</p>
+                    }
+                    <button class="btn btn-secundario" disabled="@(!PuedeVolverAComparar)" @onclick="VolverACompararReferencia">
+                        Volver a comparar con la referencia actual
+                    </button>
+                </div>
+                <p class="sub">Conserva las decisiones del plan y deja para revisión las diferencias que cambiaron.</p>
+            }
+            <div id="salto-campos" hidden="@(!_mostrarConfiguracion && !_comparando)">
+                <fieldset disabled="@Ocupado" aria-busy="@(_comparando ? "true" : "false")">
+                    <div class="salto-campos">
+                        <section class="salto-columna" aria-labelledby="salto-origen">
+                            <h3 id="salto-origen">Origen</h3>
+                            <div class="salto-campo">
+                                <label for="salto-servidor">Servidor de referencia</label>
+                                <div class="salto-campo-con-accion">
+                                    <select id="salto-servidor" class="campo" @bind="_perfilOrigen" @bind:after="CambiarOrigen">
+                                        <option value="">Building configurado</option>
+                                        @foreach (var perfil in perfiles)
+                                        {
+                                            <option value="@perfil.Nombre">@perfil.Nombre · @perfil.Servidor</option>
+                                        }
+                                    </select>
+                                <button class="btn btn-secundario" @onclick="CargarReferencias">Actualizar referencias</button>
+                                </div>
+                            </div>
+                            <div class="salto-campo">
+                                <label for="salto-referencia">Referencia sellada</label>
+                                <select id="salto-referencia" class="campo" @bind="_referencia">
+                                    <option value="">Elegí una referencia</option>
+                                    @foreach (var referencia in _referencias)
+                                    {
+                                        <option disabled="@(referencia.Status != "sealed")" value="@referencia.Database">@referencia.Version · @referencia.Database</option>
+                                    }
+                                </select>
+                            </div>
+                            @if (origen is not null)
+                            {
+                                <p class="salto-destino mono">@origen.Server / @(_catalogoOrigen.Trim().Length > 0 ? _catalogoOrigen.Trim() : origen.Database)</p>
+                            }
+                            @if (_errorInventario is not null)
+                            {
+                                <p class="linea-estado estado-error">@_errorInventario</p>
+                            }
+                            @if (noDisponibles.Length > 0)
+                            {
+                                <details class="salto-desplegable">
+                                    <summary>Referencias no disponibles (@noDisponibles.Length)</summary>
+                                    @foreach (var referencia in noDisponibles)
+                                    {
+                                        <p class="linea-estado estado-advertencia">@referencia.Database · @referencia.Message</p>
+                                    }
+                                </details>
+                            }
+                        </section>
+                        <section class="salto-columna" aria-labelledby="salto-candidata">
+                            <h3 id="salto-candidata">Candidata</h3>
+                            <div class="salto-campo">
+                                <span>Versión destino</span>
+                                <span class="mono">@_versionDestino</span>
+                            </div>
+                            <div class="salto-campo">
+                                <label for="salto-perfil">Perfil de la candidata</label>
+                                <select id="salto-perfil" class="campo" @bind="_perfilDestino" @bind:after="CambiarDestino">
+                                    <option value="">Elegí un perfil</option>
+                                    @foreach (var perfil in perfiles)
+                                    {
+                                        <option value="@perfil.Nombre">@perfil.Nombre</option>
+                                    }
+                                </select>
+                            </div>
+                            @if (candidata is not null)
+                            {
+                                <p class="salto-destino mono">@candidata.Servidor / @(_catalogoDestino.Trim().Length > 0 ? _catalogoDestino.Trim() : candidata.Catalogo)</p>
+                            }
+                        </section>
+                    </div>
+                    <details class="salto-desplegable">
+                        <summary>Catálogos avanzados</summary>
+                        <div class="salto-campos">
+                            <div class="salto-campo"><label for="salto-catalogo-origen">Catálogo de referencia</label><input id="salto-catalogo-origen" class="campo mono" @bind="_catalogoOrigen" @bind:event="oninput" /></div>
+                            <div class="salto-campo"><label for="salto-catalogo-destino">Catálogo de la candidata</label><input id="salto-catalogo-destino" class="campo mono" @bind="_catalogoDestino" @bind:event="oninput" /></div>
+                        </div>
+                    </details>
+                    <div class="salto-pie salto-grupo-acciones">
+                        @if (!Ocupado && MotivoParaNoGenerar is { } motivo)
+                        {
+                            <p class="sub" id="salto-motivo-generar">@motivo</p>
+                        }
+                        <button class="btn btn-primario" disabled="@(!PuedeGenerar)"
+                                aria-describedby="@(!Ocupado && MotivoParaNoGenerar is not null ? "salto-motivo-generar" : null)"
+                                @onclick="Generar">@(_comparando ? "Comparando…" : "Generar plan")</button>
+                    </div>
+                </fieldset>
+            </div>
+            @if (_comparando)
+            {
+                <div class="salto-progreso salto-grupo-acciones">
+                    <span role="status"><span class="girando" aria-hidden="true"></span> Comparando los esquemas de la referencia y la candidata…</span>
+                    <button class="btn btn-secundario" @onclick="Cancelar">Cancelar comparación</button>
+                </div>
+            }
+        </section>
+
+        @if (_rutaPlan is not null)
+        {
+            var incluidas = _operaciones.Count(item => Decision(item).Include);
+            var visibles = _filtroDecision switch
+            {
+                "incluidas" => _operaciones.Where(item => Decision(item).Include).ToArray(),
+                "excluidas" => _operaciones.Where(item => !Decision(item).Include).ToArray(),
+                _ => _operaciones
+            };
+            var operacionVisible = visibles.FirstOrDefault(item => item.Id == _detalle) ?? visibles.FirstOrDefault();
+            <section class="salto-panel" aria-labelledby="salto-revision">
+                <header class="salto-cabecera">
+                    <div>
+                        <h2 id="salto-revision">Revisión del plan @(_tituloSalto is null ? null : $"· {_tituloSalto}")</h2>
+                        <details class="salto-desplegable">
+                            <summary>Archivo del plan</summary>
+                            <p class="mono salto-ruta">@_rutaPlan</p>
+                            <FechaDeModificacionDelArchivo Fecha="@LeerFechaDeModificacion(_rutaPlan)" />
+                        </details>
+                        <p class="sub" id="salto-estado-guardado" role="status">@(HayCambios ? "Cambios sin guardar" : "Plan guardado")</p>
+                    </div>
+                    <div class="salto-grupo-acciones">
+                        <button class="btn btn-secundario" disabled="@Ocupado" @onclick="Recargar">Recargar revisión</button>
+                        <button class="btn btn-secundario" disabled="@(Ocupado || !HayCambios)" @onclick="DescartarCambios">Volver al plan guardado</button>
+                        <button class="btn btn-primario" disabled="@(Ocupado || !Editable || !HayCambios)"
+                                aria-describedby="salto-estado-guardado" @onclick="Guardar">Guardar plan</button>
+                    </div>
+                </header>
+                <section class="salto-campos" aria-label="Pasos SQL del salto">
+                    <div class="salto-columna">
+                        <h3>Pasos automáticos</h3>
+                        @foreach (var (id, etiqueta) in Catalogos)
+                        {
+                            <label class="salto-confirmacion">
+                                <input type="checkbox" checked="@_catalogosDelSalto.GetValueOrDefault(id, true)"
+                                       disabled="@(!Editable || Ocupado || _tokenCatalogos is null)"
+                                       @onchange="evento => CambiarCatalogoDelSalto(id, evento.Value is true)" />
+                                <span>@etiqueta</span>
+                            </label>
+                        }
+                        <p class="sub">El SQL de los pasos incluidos se puede consultar en la previsualización.</p>
+                    </div>
+                    <div class="salto-columna">
+                        <h3>SQL general del salto</h3>
+                        @foreach (var (fase, titulo) in new[] { ("before", "Antes del esquema"), ("after", "Después de los catálogos") })
+                        {
+                            var posiciones = Enumerable.Range(0, _pasosSql.Count).Where(i => _pasosSql[i].Position == fase).ToArray();
+                            <details class="salto-desplegable" open>
+                                <summary>@titulo (@posiciones.Length)</summary>
+                                @for (var j = 0; j < posiciones.Length; j++)
+                                {
+                                    var indice = posiciones[j];
+                                    var paso = _pasosSql[indice];
+                                    <p class="mono salto-ruta">@paso.Path</p>
+                                    <div class="salto-grupo-acciones">
+                                        <button class="btn btn-secundario" disabled="@Ocupado" @onclick="() => VerPaso(paso)">Ver SQL</button>
+                                        <button class="btn btn-secundario" disabled="@(Ocupado || !Editable || j == 0)"
+                                                @onclick="() => MoverPaso(indice, -1)">Subir</button>
+                                        <button class="btn btn-secundario" disabled="@(Ocupado || !Editable || j == posiciones.Length - 1)"
+                                                @onclick="() => MoverPaso(indice, 1)">Bajar</button>
+                                        <button class="btn btn-secundario" disabled="@(Ocupado || !Editable)" @onclick="() => CambiarFase(indice)">Cambiar fase</button>
+                                        <button class="btn btn-secundario" disabled="@(Ocupado || !Editable)" @onclick="() => QuitarPaso(indice)">Quitar</button>
+                                    </div>
+                                }
+                                <button class="btn btn-secundario" disabled="@(Ocupado || !Editable || _tokenPasos is null)"
+                                        @onclick="() => AgregarPaso(fase)">Agregar archivo SQL</button>
+                            </details>
+                        }
+                        @if (_sqlPaso is not null)
+                        {
+                            <details class="salto-desplegable" open>
+                                <summary>@_pasoVisto</summary>
+                                <BloqueSql Sql="@_sqlPaso" />
+                            </details>
+                        }
+                    </div>
+                </section>
+                <div class="salto-revision">
+                    <div class="salto-lista">
+                        <div class="salto-herramientas salto-grupo-acciones">
+                            <strong role="status">@incluidas de @_operaciones.Length incluidas</strong>
+                            <button class="btn btn-secundario" disabled="@(Ocupado || !Editable || incluidas == _operaciones.Length)" @onclick="() => CambiarInclusionDeTodas(true)">@(_filtroDecision.Length == 0 ? "Incluir todas" : "Incluir todo el plan")</button>
+                            <button class="btn btn-secundario" disabled="@(Ocupado || !Editable || incluidas == 0)" @onclick="() => CambiarInclusionDeTodas(false)">@(_filtroDecision.Length == 0 ? "Excluir todas" : "Excluir todo el plan")</button>
+                            <label class="salto-agrupar">Decisión vigente
+                                <select class="campo" @bind="_filtroDecision">
+                                    <option value="">Todas</option>
+                                    <option value="incluidas">Incluidas</option>
+                                    <option value="excluidas">Excluidas</option>
+                                </select>
+                            </label>
+                            <label class="salto-agrupar">Agrupar por
+                                <select class="campo" @bind="_agrupar">
+                                    <option value="phase">Fase</option>
+                                    <option value="family">Tipo de objeto</option>
+                                </select>
+                            </label>
+                        </div>
+                        @if (_operaciones.Length == 0)
+                        {
+                            <p class="sub">La comparación no encontró operaciones para este salto.</p>
+                        }
+                        else if (visibles.Length == 0)
+                        {
+                            <p class="sub" role="status">No hay operaciones con esta decisión.</p>
+                        }
+                        else
+                        {
+                            <div class="operaciones-de-salto">
+                                <table class="grilla-disco">
+                                    <thead><tr><th scope="col" aria-label="Incluir"></th><th scope="col">Objeto</th><th scope="col">Cambio</th><th scope="col">Decisión</th></tr></thead>
+                                    <tbody>
+                                        @{ string? grupoAnterior = null; }
+                                        @foreach (var item in visibles)
+                                        {
+                                            var grupo = Grupo(item);
+                                            if (grupo != grupoAnterior)
+                                            {
+                                                <tr class="salto-grupo"><th colspan="4">@grupo</th></tr>
+                                                grupoAnterior = grupo;
+                                            }
+                                            var incluida = Decision(item).Include;
+                                            <tr @key="item.Id" class="@(item.Id == operacionVisible?.Id ? "elegida" : null) @(!incluida ? "salto-excluida" : null)">
+                                                <td><input type="checkbox" aria-label="Incluir @item.Object" checked="@incluida" disabled="@(Ocupado || !Editable)" @onchange="e => CambiarInclusion(item, e.Value is true)" /></td>
+                                                <th scope="row">
+                                                    <button class="salto-objeto" aria-pressed="@(item.Id == operacionVisible?.Id ? "true" : "false")" @onclick="() => _detalle = item.Id">@item.Object</button>
+                                                    <small>@item.Family</small>
+                                                </th>
+                                                <td>@Cambio(item.Action)</td>
+                                                <td><span class="@(incluida ? null : "salto-etiqueta-excluida")">@(incluida ? "Incluida" : "Excluida")</span><small>@Estado(item.Status)</small></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+
+                    @if (operacionVisible is { } operacion)
+                    {
+                        <section class="salto-detalle" aria-labelledby="salto-objeto">
+                            <h3 id="salto-objeto">@operacion.Object</h3>
+                            @{ var incluida = Decision(operacion).Include; }
+                            <p class="sub"><span class="@(incluida ? null : "salto-etiqueta-excluida")">@(incluida ? "Incluida" : "Excluida")</span> · @Estado(operacion.Status)</p>
+                            @if (operacion.Collation is { } collation)
+                            {
+                                @switch (collation.Policy)
+                                {
+                                    case "preserve":
+                                        <p class="sub">Collation del plan · Conservar la de la columna existente. Si la columna se convierte desde un tipo sin collation, se usa <span class="mono">@collation.Candidate</span>.</p>
+                                        break;
+                                    case "candidate":
+                                        <p class="sub">Collation del plan · Usar <span class="mono">@collation.Candidate</span> de la candidata.</p>
+                                        break;
+                                    case "replacement":
+                                        <p class="sub">Collation del plan · La operación usa el SQL de reemplazo.</p>
+                                        break;
+                                }
+                            }
+                            @foreach (var problema in operacion.Problems)
+                            {
+                                <p class="linea-estado estado-advertencia">@problema</p>
+                            }
+                            <div class="salto-pestanas" aria-label="Detalle de la operación">
+                                <button class="btn @(!_evidencia ? "seleccionada" : null)" aria-pressed="@(!_evidencia ? "true" : "false")" @onclick="() => _evidencia = false">SQL propuesto</button>
+                                <button class="btn @(_evidencia ? "seleccionada" : null)" aria-pressed="@(_evidencia ? "true" : "false")" @onclick="() => _evidencia = true">Detalle de la comparación</button>
+                            </div>
+                            @if (_evidencia)
+                            {
+                                @foreach (var evidencia in operacion.Evidence)
+                                {
+                                    <details open class="salto-desplegable">
+                                        <summary>@evidencia.Family · @evidencia.Object</summary>
+                                        <p>Referencia</p>
+                                        <BloqueSql Sql="@evidencia.Before" TextoVacio="Sin fragmento de DacFx" />
+                                        <p>Candidata</p>
+                                        <BloqueSql Sql="@evidencia.After" TextoVacio="Sin fragmento de DacFx" />
+                                        <pre>@evidencia.Difference.ToString()</pre>
+                                    </details>
+                                }
+                            }
+                            else
+                            {
+                                <BloqueSql Sql="@operacion.Proposal" TextoVacio="SQL pendiente" />
+                            }
+                            @if (Decision(operacion).Script is { } archivo)
+                            {
+                                <p class="salto-ruta"><span class="mono">@archivo.Path</span> · @(archivo.Mode == "replace" ? "Reemplazo" : archivo.Position == "before" ? "Antes del DDL" : "Después del DDL")</p>
+                            }
+                            <details class="salto-desplegable">
+                                <summary>Personalizar SQL</summary>
+                                <div class="salto-campo">
+                                    <label for="salto-posicion">Posición del complemento</label>
+                                    <select id="salto-posicion" class="campo" @bind="_posicion">
+                                        <option value="before">Antes del DDL</option>
+                                        <option value="after">Después del DDL</option>
+                                    </select>
+                                </div>
+                                <div class="salto-grupo-acciones">
+                                    <button class="btn btn-secundario" disabled="@(Ocupado || !Editable)" @onclick='() => ElegirSql(operacion, "complement")'>Complementar con SQL de datos</button>
+                                    <button class="btn btn-secundario" disabled="@(Ocupado || !Editable)" @onclick='() => ElegirSql(operacion, "replace")'>Reemplazar con SQL personalizado</button>
+                                    @if (Decision(operacion).Script is not null)
+                                    {
+                                        <button class="btn btn-secundario" disabled="@(Ocupado || !Editable)" @onclick="() => Editar(operacion, Decision(operacion) with { Script = null })">Quitar SQL personalizado</button>
+                                    }
+                                </div>
+                            </details>
+                        </section>
+                    }
+                </div>
+            </section>
+        }
+
+    }
+
+    @if (_salida.Length > 0)
+    {
+        <details class="salto-diagnostico"><summary>Salida de dev.ps1</summary><pre>@_salida.ToString()</pre></details>
+    }
+</div>

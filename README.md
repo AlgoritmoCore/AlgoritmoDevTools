@@ -461,3 +461,23 @@ dotnet list package --vulnerable --include-transitive
 ```
 
 Conviene correr el segundo antes de dar por buena una verificación de seguridad, y desconfiar de cualquier `NU1900` en la salida: mientras esté, la auditoría no está corriendo.
+
+## Planes de actualización
+
+La herramienta usa el checkout de Core configurado en **Configuraciones → Repositorios**. **Cargar versión** muestra su rama, commit y origen acreditado y actualiza los resultados guardados por Core, incluidos los ensayos hechos por CLI. Git puede pedir autenticación al cargar la versión. La pantalla se abre en **Planear**, seguida de **Preparar SQL** y **Preparar referencia**.
+
+En **Planear**, elegí la referencia de origen sellada y el perfil de la candidata. La versión destino debe ser posterior al origen. Puede diferir de la que declara el checkout en `version.json`. Un plan nuevo fija el commit actual para tomar las fuentes de los catálogos. Podés revisar el esquema, ordenar el SQL general y excluir catálogos antes de guardar.
+
+Si se recreó la referencia sellada, usá **Volver a comparar con la referencia actual** desde el plan oficial. Core vuelve a comprobar la misma referencia y candidata, conserva las decisiones guardadas y marca las diferencias que cambiaron para revisión. Después generá una vista previa. Si coincide con el archivo existente, **Asociar upgrade.sql al plan** registra la coincidencia y conserva el archivo. Si difiere, podés guardar el SQL nuevo antes de ensayar.
+
+En **Preparar SQL** podés seleccionar el actualizador, el instalador, ambos o ninguno. **SQL del plan** permite generar una vista previa y guardar ese contenido como `Deploy/Database/UpgradePlans/<destino>/upgrade.sql`. **Ensayar este archivo** prueba los bytes del checkout, incluidas las ediciones externas. Los bloques SQL se pueden plegar y copiar.
+
+Después de editar un archivo por fuera de DevTools, **Cargar versión** vuelve a leer el plan y actualiza la fecha de modificación de los archivos y las huellas del SQL.
+
+Para el instalador, elegí el perfil administrativo y usá **Crear base para generar install.sql**, o cargá el acta de una base preparada. **Generar install.sql** guarda el borrador en `Deploy/Database/Installations/<destino>/`. Podés editar el archivo y usar **Ensayar install.sql del checkout** para acreditar sus bytes en una base vacía. Core actualiza el manifiesto al aprobar. La opción **Agregar los archivos al índice de Git si el ensayo se aprueba** viene marcada por defecto. **Conservar la base si el ensayo se aprueba** muestra el servidor y el catálogo de la copia conservada.
+
+Después de ejecutar el instalador, DevTools muestra por separado el resultado de comparar esquema, permisos y datos iniciales con la captura de la base de extracción. Si hay diferencias, se informan junto al ensayo y la CLI conserva la última entrega aprobada y el índice Git.
+
+Los ensayos activos se recuperan al reabrir DevTools. El estado distingue los bytes actuales de una revisión anterior preparada en el índice. Cuando Git falla, la pantalla muestra el motivo y permite reintentar el agregado de la revisión aprobada. Para una versión publicada se ofrece un ensayo aislado desde el tag. El commit queda a cargo de quien consolida.
+
+La [documentación de Core](https://github.com/AlgoritmoCore/AlgoritmoCore/blob/DBDeployAutomation/Deploy/Database/UpgradePlanning/README.md) describe los comandos equivalentes y los requisitos de SQL Server.

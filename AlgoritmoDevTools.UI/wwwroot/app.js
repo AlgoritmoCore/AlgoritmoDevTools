@@ -104,3 +104,21 @@ document.addEventListener('mousedown', function (evento) {
     document.addEventListener('mousedown', ocultar, true);
     document.addEventListener('scroll', ocultar, true);
 })();
+window.algPlanesDeActualizacion = (() => {
+    const listeners = new Map();
+    let ultimoId = 0;
+    return {
+        alVolver(referencia) {
+            const id = String(++ultimoId);
+            const volver = () => referencia.invokeMethodAsync('VolverAConsolidacion').catch(() => {});
+            listeners.set(id, volver);
+            window.addEventListener('focus', volver);
+            return id;
+        },
+        quitar(id) {
+            const volver = listeners.get(id);
+            if (volver) window.removeEventListener('focus', volver);
+            listeners.delete(id);
+        }
+    };
+})();
