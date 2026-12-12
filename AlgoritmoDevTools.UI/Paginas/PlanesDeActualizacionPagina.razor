@@ -774,14 +774,18 @@
                 <section class="salto-campos" aria-label="Pasos SQL del salto">
                     <div class="salto-columna">
                         <h3>Pasos automáticos</h3>
-                        @foreach (var (id, etiqueta) in Catalogos)
+                        @foreach (var (id, etiqueta) in CatalogosDelSalto)
                         {
                             <label class="salto-confirmacion">
-                                <input type="checkbox" checked="@_catalogosDelSalto.GetValueOrDefault(id, true)"
+                                <input type="checkbox" checked="@CatalogoIncluidoEnSalto(id)"
                                        disabled="@(!Editable || Ocupado || _tokenCatalogos is null)"
                                        @onchange="evento => CambiarCatalogoDelSalto(id, evento.Value is true)" />
                                 <span>@etiqueta</span>
                             </label>
+                        }
+                        @if (CatalogoIncluidoEnSalto("roleGrants") && !CatalogoIncluidoEnSalto("authorization"))
+                        {
+                            <p class="linea-estado estado-advertencia">Permisos de funciones nuevas requiere el catálogo de autorización.</p>
                         }
                         <p class="sub">El SQL de los pasos incluidos se puede consultar en la previsualización.</p>
                     </div>

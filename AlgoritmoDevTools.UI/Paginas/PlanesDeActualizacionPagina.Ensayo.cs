@@ -12,6 +12,8 @@ public partial class PlanesDeActualizacionPagina
 
     private static readonly (string Id, string Etiqueta)[] Catalogos =
         [("authorization", "Catálogo de autorización"), ("roles", "Roles iniciales"), ("resources", "Catálogo de recursos")];
+    private static readonly (string Id, string Etiqueta)[] CatalogosDelSalto =
+        [.. Catalogos, ("roleGrants", "Permisos de funciones nuevas")];
     private Seccion _seccion;
     private EstadoDeConsolidacion? _estadoEntrega;
     private string _versionConsulta = "";
@@ -352,6 +354,9 @@ public partial class PlanesDeActualizacionPagina
         _pasoVisto = _sqlPaso = null;
         _pasosModificados = _catalogosModificados = false;
     }
+
+    private bool CatalogoIncluidoEnSalto(string id) =>
+        _catalogosDelSalto.GetValueOrDefault(id, id != "roleGrants" || _catalogosDelSalto.GetValueOrDefault("authorization", true));
 
     private void CambiarCatalogoDelSalto(string id, bool incluir)
     {
