@@ -1,0 +1,46 @@
+# Handoff DevTools · Consolidar el SQL de una versión
+
+**Planes de actualización** trabaja sobre el checkout de AlgoritmoCore elegido en **Configuraciones → Repositorios**. DevTools muestra las decisiones, el avance y los resultados. Core compara los catálogos, escribe los artefactos, ejecuta los ensayos y agrega los archivos acreditados al índice de Git. El commit de entrega queda a cargo de quien consolida.
+
+## Flujo vigente
+
+1. **Cargar versión** consulta la rama, el commit destino, el origen acreditado y el estado de publicación. Recarga el plan y actualiza las fechas de modificación de `plan.json`, `upgrade.sql` e `install.sql`, además de las huellas del SQL. También recupera resultados de ensayos ejecutados por CLI.
+2. **Planear** compara un origen sellado con la candidata. La versión destino debe ser posterior al origen y puede diferir de la declarada en `version.json`. El plan oficial se guarda en `Deploy/Database/UpgradePlans/<destino>/plan.json`. Ahí se revisan las decisiones de esquema, la política de collation, los complementos y reemplazos por operación y el SQL general del salto. El SQL general puede ordenarse antes del esquema o después de los pasos automáticos. Si se recreó el origen sellado, **Volver a comparar con la referencia actual** conserva las decisiones guardadas y marca las diferencias que cambiaron.
+3. **Preparar SQL** permite seleccionar el actualizador, el instalador, ambos o ninguno.
+   - **Actualización a la versión**. **Generar SQL del plan** abre una vista previa. **Guardar upgrade.sql** la guarda junto al plan. Si coincide con el archivo existente, **Asociar upgrade.sql al plan** registra la coincidencia. Si hay una edición externa que se reemplazaría, la app pide confirmación. **Ensayar este archivo** ejecuta el `upgrade.sql` actual en una copia descartable del origen. Los pasos automáticos del salto incluyen autorización, roles iniciales, recursos y **Permisos de funciones nuevas**. Este último requiere el catálogo de autorización.
+   - **Instalación de la versión**. **Crear base para generar install.sql** prepara una base de extracción para el checkout y el destino seleccionados. También se puede cargar un acta compatible de una base ya preparada. **Generar install.sql** guarda el borrador en `Deploy/Database/Installations/<destino>/`. **Ensayar install.sql del checkout** ejecuta el archivo actual en una base vacía y compara esquema, permisos y datos iniciales con la captura de extracción. Al aprobar, Core actualiza `manifest.json`. El instalador ofrece los pasos automáticos de autorización, roles iniciales y recursos.
+   - Después de editar SQL externamente, usá **Cargar versión** y ensayá el archivo del checkout. Ambos ensayos directos usan la huella observada y ejecutan los bytes actuales sin regenerarlos. Las vistas de SQL permiten plegar y copiar el contenido. Los pasos automáticos se inspeccionan y se pueden incluir o excluir según el artefacto.
+   - **Agregar los archivos al índice de Git si el ensayo se aprueba** viene marcada por defecto. **Conservar la base si el ensayo se aprueba** viene desmarcada. Si se conserva, DevTools muestra servidor y catálogo.
+   - **Reiniciar preparación de la versión** muestra primero el impacto en el checkout y en el índice. Conserva el plan por defecto y aplica los cambios después de confirmar la vista previa.
+4. **Preparar referencia** prepara o sella un catálogo a partir de un tag publicado o del commit del checkout. La pantalla de versión publicada habilita consulta en solo lectura y ensayo histórico de la entrega del tag.
+
+## Contrato de `dev.ps1 db`
+
+Los siguientes comandos se ejecutan en el checkout configurado. Las opciones entre corchetes dependen del perfil, del estado actual o de una elección del usuario.
+
+| Acción | Comando y parámetros que usa DevTools |
+| --- | --- |
+| Cargar versión | `delivery-status -Version <destino> [-InteractiveGit]` |
+| Consultar tags y referencias | `list-upgrade-tags [-NonInteractiveGit]` y `list-references [-Profile <perfil>] [-ProfileServer]` |
+| Generar plan | `plan-upgrade -From <origen> -ToVersion <destino> -TargetCommit <commit> -Profile <candidata> -ReferenceDatabase <base> [-ReferenceProfile <perfil>] [-TargetDatabase <base>] -InteractiveGit` |
+| Volver a comparar | `plan-upgrade` con origen, destino y commit fijados, más `-ReplanReference -ExpectedPlanSha256 <huella> -InteractiveGit` |
+| Leer y guardar decisiones | `review-upgrade -Plan <plan> [-InteractiveGit] [-Edit <lote.json>]`. El lote usa `edits` y, cuando cambian esas secciones, `dataSteps` con `dataStepsToken` o `catalogSteps` con `catalogStepsToken`. |
+| Previsualizar actualización | `test-upgrade -Plan <plan> -Preview [-KeepDraft]`. Devuelve el SQL y su huella. Con borrador persistido devuelve `draftId`. |
+| Guardar o asociar actualización | `test-upgrade -Plan <plan> -SaveDraft <draftId> -ExpectedSha256 <huella> -ExpectedCheckoutSha256 <huella-o-absent> -InteractiveGit [-ReplaceEditedSql]`. DevTools reconoce el resultado `mode: saved`. |
+| Ensayar actualización del checkout | `test-upgrade -Plan <plan> -UseCurrentSql -ExpectedSha256 <huella> [-Profile <perfil>] [-Stage] [-KeepTrialDatabase]`. Para reintentar Git, usa la huella aprobada con `-Stage`. |
+| Crear la base de extracción | `30 -From <commit> -ToVersion <destino> -Database <catálogo> -Profile <perfil> -Seal` |
+| Generar instalador | `build-install -From <commit> -Profile <perfil> -ReferenceDatabase <base> -PreparationReport <acta> -ExcludeCatalogs <lista-o-none> -GenerateOnly [-ToVersion <destino>] [-ExpectedSha256 <huella>] [-ReplaceEditedSql]` |
+| Ensayar instalador del checkout | `build-install -From <commit> -ToVersion <destino> -Profile <perfil> -ExcludeCatalogs <lista-o-none> -UseCurrentSql -ExpectedSha256 <huella> [-PreparationReport <acta>] [-Stage] [-KeepTrialDatabase]`. El reintento de Git usa los mismos datos de versión, perfil y exclusiones con `-Stage` y reutiliza la entrega acreditada. |
+| Preparar o sellar referencia | `30 -From <tag-o-commit> -Database <catálogo> [-Seal] [-Building] [-Profile <perfil>] [-ExpectedCommit <commit>] [-Remote <remoto>]` y `seal-reference -From <commit> -Database <catálogo> -PreparationReport <acta>` con las opciones de destino que correspondan. |
+| Ensayar una entrega publicada | `test-published-delivery -Version <destino> -Kind <install-o-upgrade> [-Profile <perfil>] [-KeepTrialDatabase]` |
+| Reiniciar preparación | `reset-preparation -Version <destino> -InteractiveGit [-DiscardPlan] [-ConfirmToken <token>]`. La consulta devuelve `reset` con rama, commit, acciones y token. La confirmación devuelve `appliedAt` y, cuando corresponde, `backup`. |
+
+El lanzador agrega `-Result <json>` y lee el resultado estructurado aunque el comando termine con error. Para las operaciones desacopladas de SQL agrega `-ProgressJson`. Las acciones de actualización e instalación permiten la autenticación Git con `-InteractiveGit`. Las etapas llegan por stderr como `[ETAPA] <json>` con `sequence`, `stage`, `status`, `message` y `details`. DevTools conserva la salida de consola y recupera el seguimiento al reabrir.
+
+### Estado y acreditación
+
+- `delivery-status` devuelve identidad de rama y versión, `publication.status`, plan y origen, huellas actuales y de generación, resultado del ensayo y estado del índice. Incluye un objeto `installation` con su propio estado y validación. DevTools usa `current` y `stagedCurrent` para distinguir el archivo vigente de una revisión anterior en el índice.
+- El resultado de ensayo distingue `trial.ok` de `git.status`. Si SQL aprueba y Git falla, la interfaz muestra el diagnóstico y ofrece reintentar el agregado. En éxito muestra la rama y los archivos agregados. Para instalación, `validation` identifica la base de extracción, la huella ensayada y las diferencias de esquema, permisos o datos iniciales.
+- Core protege las versiones publicadas y verifica las huellas antes de acreditar o agregar los archivos. Ante un estado de publicación desconocido, DevTools muestra el diagnóstico y bloquea las acciones de escritura.
+
+[Guía de uso](../README.md#planes-de-actualización) · [Pantalla de consolidación](../AlgoritmoDevTools.UI/Paginas/PlanesDeActualizacionPagina.razor) · [Integración con Core](../AlgoritmoDevTools.Integrations.SoftCerealCore/Actualizaciones/PlanesDeActualizacionService.cs) · [Pruebas del contrato](../AlgoritmoDevTools.Integrations.SoftCerealCore.Test/PlanesDeActualizacionTest.cs)
