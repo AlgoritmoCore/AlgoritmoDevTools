@@ -19,8 +19,9 @@ public sealed record ProblemaDelPlan(string Object, string Message);
 public sealed record BaseDeEnsayoConservada(string Server, string Database);
 public sealed record DiagnosticoSql(string Code, string Message, string? Object, string? Expected, string? Actual, int? SqlNumber);
 public sealed record ResultadoDeEnsayo(bool Ok, string Message, string? Database, string? Version, string? ErrorCode = null,
-    BaseDeEnsayoConservada? RetainedDatabase = null, DiagnosticoSql? Diagnostic = null);
-public sealed record OrigenDelPlan(string Version, string? Commit = null);
+    BaseDeEnsayoConservada? RetainedDatabase = null, DiagnosticoSql? Diagnostic = null, string? Scope = null);
+public sealed record ConexionDeReferencia(string Server, string Database);
+public sealed record OrigenDelPlan(string Version, string? Commit = null, ConexionDeReferencia? Endpoint = null);
 public sealed record CommitDelCheckout(string Version, string Commit, string Rama);
 public sealed record ActaDePreparacion(string Version, string Commit, string Database, string Server, string? SourceMode = null);
 public sealed record ArchivoEnsayado(string Path, string Sha256);
@@ -34,6 +35,22 @@ public sealed record EnsayoRegistrado(EstadoDeEjecucion Estado, ResultadoDeActua
 {
     public bool Aprobado => Datos?.Trial?.Ok == true || (Codigo == 0 && Datos?.Ok == true);
     public bool PendienteDeGit => Aprobado && Datos?.Git?.Status == "failed";
+
+    public string? AlcanceDelFalloPrevioAlEnsayo(string? plan, string? huella)
+    {
+        if (Codigo == 0 || Datos is not { Trial: null, Error.Length: > 0 } ||
+            Argumentos is null || !Argumentos.Contains("-UseCurrentSql", StringComparer.OrdinalIgnoreCase) ||
+            string.IsNullOrEmpty(plan) || string.IsNullOrEmpty(huella))
+            return null;
+
+        var planSolicitado = PlanesDeActualizacionService.OpcionDeEnsayo(Argumentos, "-Plan");
+        var huellaSolicitada = PlanesDeActualizacionService.OpcionDeEnsayo(Argumentos, "-ExpectedSha256");
+        if (!string.Equals(plan, planSolicitado, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(huella, huellaSolicitada, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        return Argumentos.Contains("-Integral", StringComparer.OrdinalIgnoreCase) ? "integral" : "independent";
+    }
 }
 public sealed record HistorialDeEnsayos(EnsayoRegistrado? Ultimo, EnsayoRegistrado? Entrega,
     BaseDeEnsayoConservada? UltimaBaseConservada = null);
@@ -43,7 +60,7 @@ public sealed record EdicionDelPlan(IReadOnlyCollection<EdicionDeOperacion> Edit
     string? DataStepsToken, IReadOnlyCollection<PasoSqlGeneral>? DataSteps,
     string? CatalogStepsToken, IReadOnlyDictionary<string, bool>? CatalogSteps);
 public sealed record SeleccionDeConsolidacion(string Rama, string Version, string? Acta, string PerfilInstalacion, string PerfilEnsayo,
-    bool PrepararActualizador = true, bool PrepararInstalador = true);
+    bool PrepararActualizador = true, bool PrepararInstalador = true, string? ReferenciaDeEnsayo = null, bool EnsayoIntegral = false, string? UltimaCopiaAplicada = null);
 
 public sealed record PublicacionSql(string Status, string? Tag, string? Remote, string? Message);
 public sealed record RevisionEnsayada(ResultadoDeEnsayo Result, string Sha256, string? Mode, string? StageError, string? PlanSha256 = null);
@@ -76,6 +93,7 @@ public sealed class ResultadoDeActualizacion
     public string[] Conflicts { get; init; } = [];
     public ProblemaDelPlan[] Problems { get; init; } = [];
     public string? Error { get; init; }
+    public string? Message { get; init; }
     public string? ErrorCode { get; init; }
     public string? Path { get; init; }
     public OrigenDelPlan? Source { get; init; }
@@ -129,6 +147,7 @@ public sealed class PlanesDeActualizacionService
     public const string AccionPrepararSinSello = "Preparar base en escritura";
     public const string AccionSellar = "Sellar referencia preparada";
     public const string AccionEnsayar = "Ensayar plan de actualización";
+    public const string AccionTraerReferencia = "Traer referencia a localhost";
     public const string AccionInstalar = "Generar y ensayar instalación";
 
     private static string CarpetaDeSeguimiento => Path.Combine(EjecucionDesacoplada.Carpeta, "sql",
@@ -173,13 +192,41 @@ public sealed class PlanesDeActualizacionService
             : ["db", "delivery-status", "-Version", version], consola, cancelacion);
 
     public static IReadOnlyList<string> ArgumentosParaEnsayarSqlActual(string plan, string huella, string perfil, bool agregarAGit,
-        bool conservarBase = false)
+        bool conservarBase = false, string? referencia = null, bool integral = false)
     {
         var argumentos = new List<string> { "db", "test-upgrade", "-Plan", plan, "-UseCurrentSql", "-ExpectedSha256", huella };
         if (perfil.Length > 0) argumentos.AddRange(["-Profile", perfil]);
+        if (integral) argumentos.Add("-Integral");
+        else if (!string.IsNullOrWhiteSpace(referencia)) argumentos.AddRange(["-TrialReference", referencia.Trim()]);
         if (agregarAGit) argumentos.Add("-Stage");
         if (conservarBase) argumentos.Add("-KeepTrialDatabase");
         return argumentos;
+    }
+
+    public static bool EsServidorDeReferenciaLocal(string? servidor) => servidor is not null
+        && System.Text.RegularExpressions.Regex.IsMatch(servidor,
+            @"\A(?:(?:tcp:)?(?:localhost|127\.0\.0\.1|\[::1\])(?:,\d{1,5})?|(?:\.|localhost)\\[a-zA-Z0-9_]{1,16})\z",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    public static IReadOnlyList<string> ArgumentosParaTraerReferencia(string plan, string huellaPlan, string perfil, string servidor, string? referencia)
+    {
+        var argumentos = new List<string>
+        {
+            "db", "copy-upgrade-reference", "-Plan", plan, "-Profile", perfil, "-ExpectedPlanSha256", huellaPlan, "-ExpectedServer", servidor
+        };
+        if (!string.IsNullOrWhiteSpace(referencia)) argumentos.AddRange(["-TrialReference", referencia.Trim()]);
+        return argumentos;
+    }
+
+    public static string? OpcionDeEnsayo(IReadOnlyList<string>? argumentos, string opcion)
+    {
+        if (argumentos is null) return null;
+        for (var indice = 0; indice < argumentos.Count - 1; indice++)
+        {
+            if (string.Equals(argumentos[indice], opcion, StringComparison.OrdinalIgnoreCase))
+                return argumentos[indice + 1];
+        }
+        return null;
     }
 
     private async Task<(int Codigo, T? Datos)> Ejecutar<T>(
@@ -234,9 +281,15 @@ public sealed class PlanesDeActualizacionService
         Directory.CreateDirectory(carpeta);
         var esEnsayo = !EsPreparacion(accion);
         var estado = EjecucionDesacoplada.Iniciar(accion, perfil, argumentos, total: null,
-            lanzar: log => LanzadorDevPs1.IniciarDesacoplado(
-                esEnsayo ? [.. argumentos, "-ProgressJson", "-Result", log + ".json"] : [.. argumentos, "-Result", log + ".json"],
-                log, capturarProgreso: esEnsayo),
+            lanzar: log =>
+            {
+                var resultado = log + ".json";
+                if (Path.Exists(resultado))
+                    throw new IOException("Ya existe el archivo de resultado de la operación.");
+                return LanzadorDevPs1.IniciarDesacoplado(
+                    esEnsayo ? [.. argumentos, "-ProgressJson", "-Result", resultado] : [.. argumentos, "-Result", resultado],
+                    log, capturarProgreso: esEnsayo);
+            },
             identificadorLog: $"-{Guid.NewGuid():N}");
         var registro = new RegistroDeSeguimiento(estado,
             esEnsayo || accion == AccionPrepararInstalacion ? argumentos.ToArray() : null, version, rama, head);
@@ -249,13 +302,26 @@ public sealed class PlanesDeActualizacionService
     public static EstadoDeEjecucion? Actual(string version, string rama, string head)
     {
         if (EjecucionDesacoplada.Actual() is not { } estado ||
-            !(EsPreparacion(estado.Accion) || estado.Accion is AccionEnsayar or AccionInstalar)) return null;
+            !(EsPreparacion(estado.Accion) || estado.Accion is AccionEnsayar or AccionInstalar or AccionTraerReferencia)) return null;
         try
         {
             var registro = LeerSeguimiento(estado);
             return registro is not null && registro.Version == version && registro.Rama == rama && registro.Head == head ? estado : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
+
+    public static bool CopiaDeReferenciaVigente(EstadoDeEjecucion estado, string version, string rama, string head,
+        string plan, string huella)
+    {
+        try
+        {
+            var registro = LeerSeguimiento(estado);
+            return registro is not null && registro.Version == version && registro.Rama == rama && registro.Head == head
+                && string.Equals(OpcionDeEnsayo(registro.Argumentos, "-Plan"), plan, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(OpcionDeEnsayo(registro.Argumentos, "-ExpectedPlanSha256"), huella, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return false; }
     }
 
     public static string? CatalogoEnPreparacion(EstadoDeEjecucion estado)

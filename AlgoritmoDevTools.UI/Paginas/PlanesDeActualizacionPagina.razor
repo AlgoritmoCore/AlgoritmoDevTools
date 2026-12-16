@@ -66,7 +66,10 @@
     {
         <div class="salto-progreso salto-grupo-acciones">
             <span role="status"><span class="girando" aria-hidden="true"></span> @tarea.Accion…</span>
-            <button class="btn btn-secundario" @onclick="Cancelar">Cancelar operación</button>
+            @if (EjecucionDesacoplada.PuedeDetener(tarea))
+            {
+                <button class="btn btn-secundario" @onclick="Cancelar">Cancelar operación</button>
+            }
         </div>
     }
     else if (_ejecucion is not null && !_comparando)
@@ -201,6 +204,12 @@
                             }
                             @if (!Publicada)
                             {
+                                <label class="salto-campo">Alcance del ensayo
+                                    <select class="campo" disabled="@Ocupado" @bind="AlcanceDeEnsayo" @bind:after="GuardarContexto">
+                                        <option value="independent">Ensayo independiente</option>
+                                        <option value="integral">Validación integral para publicar</option>
+                                    </select>
+                                </label>
                                 <label class="salto-campo">Perfil de ensayo
                                     <select class="campo" disabled="@Ocupado" @bind="_perfilEnsayo" @bind:after="GuardarContexto">
                                         <option value="">Configurado en Core</option>
@@ -210,6 +219,50 @@
                                         }
                                     </select>
                                 </label>
+                                @if (!_ensayoIntegral)
+                                {
+                                    <label class="salto-campo">Nombre de la base de referencia
+                                        <input class="campo" disabled="@Ocupado" @bind="_referenciaDeEnsayo" @bind:after="GuardarContexto"
+                                            placeholder="Nombre de referencia del plan" />
+                                    </label>
+                                    <p class="sub">Usa la referencia del perfil elegido y el SQL del checkout. Antes de publicar, ejecutá la validación integral.</p>
+                                    <button class="btn btn-secundario" disabled="@(CopiaSolicitada() is null)"
+                                        @onclick="MostrarConfirmacionCopia">Traer referencia a localhost</button>
+                                    @if (!PlanesDeActualizacionService.EsServidorDeReferenciaLocal(perfiles.FirstOrDefault(p => p.Nombre == _perfilEnsayo)?.Servidor))
+                                    {
+                                        <p class="sub">Elegí un perfil de SQL Server local en Windows para traer la referencia.</p>
+                                    }
+                                    @if (_confirmacionCopia is { } copia)
+                                    {
+                                        <section aria-label="Confirmar copia de la referencia">
+                                            <dl class="salto-estados">
+                                                <div><dt>Origen</dt><dd class="mono salto-ruta">@copia.Origen.Server / @copia.Origen.Database · @copia.VersionOrigen</dd></div>
+                                                <div><dt>Base local nueva</dt><dd class="mono salto-ruta">@copia.Servidor / @copia.Destino · @copia.Perfil</dd></div>
+                                            </dl>
+                                            <p>La copia incluye el esquema y los datos. Si la base local ya existe, la operación se detiene sin sobrescribirla.</p>
+                                            <div class="salto-grupo-acciones">
+                                                <button class="btn btn-primario" disabled="@(copia != CopiaSolicitada())"
+                                                    @onclick="TraerReferencia">Confirmar copia</button>
+                                                <button class="btn btn-secundario" @onclick="CerrarConfirmacionCopia">Cancelar</button>
+                                            </div>
+                                        </section>
+                                    }
+                                    @if (CopiaEnCurso)
+                                    {
+                                        <p class="linea-estado" role="status">
+                                            @(_avance.Etapas.LastOrDefault()?.Message ?? "Iniciando la copia de referencia.")
+                                        </p>
+                                    }
+                                    @if (_resultadoCopia is { } resultadoCopia)
+                                    {
+                                        <p class="linea-estado @(resultadoCopia.Ok ? "estado-exito" : "estado-error")"
+                                            role="@(resultadoCopia.Ok ? "status" : "alert")">@resultadoCopia.Mensaje</p>
+                                    }
+                                }
+                                else
+                                {
+                                    <p class="sub">Requiere el servidor de referencia del plan y el instalador acreditado de la versión.</p>
+                                }
                                 <label class="salto-confirmacion">
                                     <input type="checkbox" disabled="@Ocupado" @bind="_agregarSaltoAGit" />
                                     <span>Agregar los archivos al índice de Git si el ensayo se aprueba</span>
@@ -222,7 +275,7 @@
                             <div class="salto-grupo-acciones">
                                 @if (!Publicada)
                                 {
-                                    <button class="btn btn-primario" disabled="@(!PuedeUsarSqlActual)" @onclick="() => EnsayarSqlDelCheckout()">Ensayar este archivo</button>
+                                    <button class="btn btn-primario" disabled="@(!PuedeUsarSqlActual)" @onclick="() => EnsayarSqlDelCheckout()">@(_ensayoIntegral ? "Validar para publicar" : "Ensayar este archivo")</button>
                                 }
                                 <button class="btn btn-secundario" disabled="@Ocupado" @onclick="VerSqlDelCheckout">Ver SQL</button>
                                 <button class="btn btn-secundario" @onclick="() => AbrirCarpetaDe(entrega.Path)">Abrir carpeta</button>

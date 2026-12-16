@@ -136,11 +136,19 @@
     {
         <p class="sub">Para incorporar el cambio, volvé a seleccionar el archivo en el plan, guardá el plan y generá y guardá upgrade.sql.</p>
     }
-    @if (Vigente && Ensayo?.Ok == true && Git?.Status == "failed" && PuedeReintentar)
+    @if (!FalloLocal && Vigente && Ensayo?.Ok == true && Git?.Status == "failed" && PuedeReintentar)
     {
         <button class="btn btn-secundario" disabled="@Ocupado" @onclick="() => Reintentar.InvokeAsync()">Reintentar agregado a Git</button>
     }
-    @if (HuellaEnsayada is { } huella)
+    @if (AlcanceDelFalloPrevio is null && AlcanceDelResultado is "independent")
+    {
+        <p class="sub">Ensayo independiente. Para publicar, completá la validación integral y agregá su evidencia a Git.</p>
+    }
+    @if (AlcanceDelFalloPrevio is null && AlcanceDelResultado is "integral")
+    {
+        <p class="sub">Alcance del último ensayo registrado · Validación integral</p>
+    }
+    @if (AlcanceDelFalloPrevio is null && HuellaEnsayada is { } huella)
     {
         <p class="sub salto-ruta">SHA-256 del último ensayo <span class="mono">@huella</span>
             @if (!Instalacion && EstadoCore?.Trial?.Mode == "checkout")
@@ -220,11 +228,17 @@
     private bool BloqueadoPorSqlPersonalizado => !Instalacion
         && Historial.Ultimo is { Codigo: not 0, Datos.ErrorCode: "custom-sql-changed" };
 
-    private bool FalloLocal => BloqueadoPorSqlPersonalizado || Historial.Ultimo is { Codigo: not 0, Aprobado: false }
+    private string? AlcanceDelFalloPrevio => Instalacion ? null
+        : Historial.Ultimo?.AlcanceDelFalloPrevioAlEnsayo(EstadoCore?.Plan, HuellaActual);
+    private string? AlcanceDelResultado => Instalacion ? null : FalloLocal ? UltimoLocal?.Trial?.Scope : Ensayo?.Scope;
+
+    private bool FalloLocal => BloqueadoPorSqlPersonalizado || AlcanceDelFalloPrevio is not null || Historial.Ultimo is { Codigo: not 0, Aprobado: false }
         && (UltimoLocal?.Sha256 is null || string.Equals(UltimoLocal.Sha256, HuellaActual, StringComparison.OrdinalIgnoreCase))
         && !EnIndice && (!Vigente || Ensayo is null);
 
     private string EtiquetaDelResultado => BloqueadoPorSqlPersonalizado ? "Ensayo bloqueado antes de restaurar la base"
+        : AlcanceDelFalloPrevio == "integral" ? "Validación integral fallida antes de restaurar la base"
+        : AlcanceDelFalloPrevio == "independent" ? "Ensayo independiente fallido antes de restaurar la base"
         : FalloLocal || (Vigente && Ensayo?.Ok == false) ? "Ensayo fallido"
         : EnIndice ? "Agregado a Git"
         : Vigente && Ensayo?.Ok == true ? Git?.Status == "failed" ? "Ensayo aprobado · pendiente de agregar a Git" : "Ensayo aprobado"
@@ -234,11 +248,11 @@
         : EnIndice || (Vigente && Ensayo?.Ok == true && Git?.Status != "failed") ? "estado-exito"
         : "estado-advertencia";
 
-    private string? Diagnostico => (FalloLocal ? UltimoLocal?.Error ?? UltimoLocal?.Trial?.Message : null)
-        ?? (Vigente ? Git?.Error ?? EstadoCore?.Trial?.StageError ?? Ensayo?.Message : null);
+    private string? Diagnostico => FalloLocal ? UltimoLocal?.Error ?? UltimoLocal?.Trial?.Message
+        : Vigente ? Git?.Error ?? EstadoCore?.Trial?.StageError ?? Ensayo?.Message : null;
 
-    private DiagnosticoSql? DiagnosticoDeCore => (FalloLocal ? UltimoLocal?.Diagnostic ?? UltimoLocal?.Trial?.Diagnostic : null)
-        ?? (Vigente && Ensayo is { Ok: false, Diagnostic: { } diagnostico } ? diagnostico : null);
+    private DiagnosticoSql? DiagnosticoDeCore => FalloLocal ? UltimoLocal?.Diagnostic ?? UltimoLocal?.Trial?.Diagnostic
+        : Vigente && Ensayo is { Ok: false, Diagnostic: { } diagnostico } ? diagnostico : null;
 
     private static string Estado(string? estado, bool enCurso) => estado switch
     {

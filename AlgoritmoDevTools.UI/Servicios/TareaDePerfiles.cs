@@ -80,7 +80,7 @@ public sealed class TareaDePerfiles : IDisposable
     /// <summary>El dominio en curso es el último de la corrida: no queda un "siguiente" donde cortar.</summary>
     public bool EnElUltimoDominio => Progreso is { Dominio: not null, Total: { } total } p && p.Paso >= total;
 
-    public bool PuedeFrenar => Corriendo;
+    public bool PuedeFrenar => Corriendo && Estado is { } estado && EjecucionDesacoplada.PuedeDetener(estado);
 
     /// <summary>Pide pausar: el corte se hace en <see cref="Sondear"/> cuando el log marca el dominio siguiente.</summary>
     public void PedirPausa()
@@ -97,7 +97,7 @@ public sealed class TareaDePerfiles : IDisposable
     /// <summary>Corta ya. Lo que EF estaba aplicando se revierte con su transacción; se reanuda desde ese dominio.</summary>
     public void Frenar()
     {
-        if (Corriendo && Estado is { } estado)
+        if (PuedeFrenar && Estado is { } estado)
         {
             Frenada = true;
             EjecucionDesacoplada.Detener(estado);

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AlgoritmoDevTools.Core.Infrastructure;
 using AlgoritmoDevTools.Integrations.SoftCerealCore.Actualizaciones;
+using AlgoritmoDevTools.Integrations.SoftCerealCore.Perfiles;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -14,7 +15,17 @@ public partial class PlanesDeActualizacionPagina
         [("authorization", "Catálogo de autorización"), ("roles", "Roles iniciales"), ("resources", "Catálogo de recursos")];
     private static readonly (string Id, string Etiqueta)[] CatalogosDelSalto =
         [.. Catalogos, ("roleGrants", "Permisos de funciones nuevas")];
+    private sealed record CopiaDeReferencia(string Plan, string HuellaPlan, string Perfil, string Servidor,
+        string? CatalogoSolicitado, ConexionDeReferencia Origen, string VersionOrigen)
+    {
+        public string Destino => CatalogoSolicitado ?? Origen.Database;
+    }
+
     private Seccion _seccion;
+    private CopiaDeReferencia? _confirmacionCopia;
+    private string? _ultimaCopiaAplicada;
+    private (bool Ok, string Mensaje)? _resultadoCopia;
+    private bool CopiaEnCurso => _desacoplada?.Accion == PlanesDeActualizacionService.AccionTraerReferencia;
     private EstadoDeConsolidacion? _estadoEntrega;
     private string _versionConsulta = "";
     private string? _raizAtendida;
@@ -115,6 +126,8 @@ public partial class PlanesDeActualizacionPagina
             {
                 _estadoEntrega = null;
                 _referenciaCambioAlComparar = false;
+                _confirmacionCopia = null;
+                _resultadoCopia = null;
                 _rutaPlan = _tituloSalto = _detalle = _sqlDelCheckout = _sqlDeInstalacion = _rutaActa = _salidaInstalacion = null;
                 _errorActa = null;
                 _sql = _preparacion = null;
@@ -136,6 +149,9 @@ public partial class PlanesDeActualizacionPagina
                 var seleccion = PlanesDeActualizacionService.Seleccion(_checkout.Rama, version);
                 var perfil = PerfilesDeDesarrolloSeleccionado;
                 _perfilEnsayo = seleccion?.PerfilEnsayo ?? perfil;
+                _referenciaDeEnsayo = seleccion?.ReferenciaDeEnsayo ?? "";
+                _ultimaCopiaAplicada = seleccion?.UltimaCopiaAplicada;
+                _ensayoIntegral = seleccion?.EnsayoIntegral ?? false;
                 _perfilInstalacion = seleccion?.PerfilInstalacion ?? perfil;
                 _prepararActualizador = seleccion?.PrepararActualizador ?? true;
                 _prepararInstalador = seleccion?.PrepararInstalador ?? true;
@@ -242,7 +258,7 @@ public partial class PlanesDeActualizacionPagina
     {
         if (_checkout is null || string.IsNullOrEmpty(_versionDestino) || !RaizActual(_raizAtendida ?? "")) return;
         try { PlanesDeActualizacionService.GuardarSeleccion(new(_checkout.Rama, _versionDestino, _rutaActa, _perfilInstalacion, _perfilEnsayo,
-            _prepararActualizador, _prepararInstalador)); }
+            _prepararActualizador, _prepararInstalador, _referenciaDeEnsayo, _ensayoIntegral, _ultimaCopiaAplicada)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Barra.Informar("No se pudo guardar la selección de la versión.", "estado-advertencia");
@@ -324,13 +340,110 @@ public partial class PlanesDeActualizacionPagina
         }
     }
 
-    private Task EnsayarSqlDelCheckout() => EnsayarSqlDelCheckout(_agregarSaltoAGit, _estadoEntrega?.Sha256, _conservarBaseSalto);
+    private CopiaDeReferencia? CopiaSolicitada()
+    {
+        if (_ensayoIntegral || !PuedeUsarSqlActual ||
+            _estadoEntrega is not { PlanSha256: { } huella, Source: { Endpoint: { } origen } source })
+            return null;
 
-    private Task EnsayarSqlDelCheckout(bool agregarAGit, string? huella, bool conservarBase = false)
+        var perfil = Perfiles.FirstOrDefault(p => p.Nombre == _perfilEnsayo);
+        if (perfil?.Servidor is not { } servidor || !PlanesDeActualizacionService.EsServidorDeReferenciaLocal(servidor))
+            return null;
+
+        var nombre = _referenciaDeEnsayo.Trim();
+        return new(_estadoEntrega.Plan, huella, perfil.Nombre, servidor, nombre.Length == 0 ? null : nombre,
+            origen, source.Version);
+    }
+
+    private void MostrarConfirmacionCopia()
+    {
+        _confirmacionCopia = CopiaSolicitada();
+    }
+
+    private void CerrarConfirmacionCopia()
+    {
+        _confirmacionCopia = null;
+    }
+
+    private async Task TraerReferencia()
+    {
+        if (_confirmacionCopia is not { } copia) return;
+        _confirmacionCopia = null;
+        if (copia != CopiaSolicitada())
+        {
+            _resultadoCopia = (false, "Cambió el plan, el perfil o el destino. Volvé a confirmar la copia.");
+            return;
+        }
+
+        _resultadoCopia = null;
+        var argumentos = PlanesDeActualizacionService.ArgumentosParaTraerReferencia(copia.Plan, copia.HuellaPlan,
+            copia.Perfil, copia.Servidor, copia.CatalogoSolicitado);
+        await IniciarDesacoplada(PlanesDeActualizacionService.AccionTraerReferencia, copia.Perfil, argumentos);
+    }
+
+    private async Task AplicarResultadoDeCopia(EstadoDeEjecucion estado, int codigo, ResultadoDeActualizacion? datos)
+    {
+        if (codigo == 0 && datos is { Ok: true, Database: { Length: > 0 } catalogo })
+        {
+            var log = Path.GetFileName(estado.Log);
+            var yaAplicada = string.Equals(_ultimaCopiaAplicada, log, StringComparison.OrdinalIgnoreCase);
+            var seleccionar = !yaAplicada && await SigueVigenteLaCopia(estado);
+            if (_vida.IsCancellationRequested) return;
+            if (seleccionar)
+            {
+                _perfilEnsayo = estado.Perfil;
+                _referenciaDeEnsayo = catalogo;
+                _ensayoIntegral = false;
+                _ultimaCopiaAplicada = log;
+                GuardarContexto();
+            }
+
+            var ubicacion = datos.Server is { Length: > 0 } servidor ? $"{servidor} / {catalogo}" : catalogo;
+            var mensaje = seleccionar ? $"Referencia seleccionada para el ensayo · {ubicacion}"
+                : yaAplicada ? $"Referencia copiada · {ubicacion}."
+                : $"Referencia copiada · {ubicacion}. Se conservó la selección actual porque cambió el contexto del plan.";
+            if (!string.IsNullOrWhiteSpace(datos.Message)) mensaje += $" {datos.Message}";
+            _resultadoCopia = (true, mensaje);
+        }
+        else
+        {
+            _resultadoCopia = (false, datos?.Error ?? datos?.Message ??
+                "La copia no devolvió un resultado correcto. Revisá la salida de dev.ps1.");
+        }
+
+        var (ok, resumen) = _resultadoCopia.Value;
+        Barra.Informar(resumen, ok ? "estado-exito" : "estado-error");
+    }
+
+    private async Task<bool> SigueVigenteLaCopia(EstadoDeEjecucion estado)
+    {
+        if (_checkout is not { } esperado || !RaizActual(_raizAtendida ?? "") || _estadoEntrega is not { } entrega)
+            return false;
+        try
+        {
+            return await PlanesDeActualizacionService.LeerCheckout(_vida.Token) == esperado
+                && RaizActual(_raizAtendida ?? "") && _estadoEntrega == entrega && _checkout == esperado
+                && PlanesDeActualizacionService.HuellaDeArchivo(entrega.Plan) is { } huella
+                && PlanesDeActualizacionService.CopiaDeReferenciaVigente(estado, _versionDestino, esperado.Rama,
+                    esperado.Commit, entrega.Plan, huella);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException
+            or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    private Task EnsayarSqlDelCheckout() => EnsayarSqlDelCheckout(_agregarSaltoAGit, _estadoEntrega?.Sha256,
+        _perfilEnsayo, _referenciaDeEnsayo, _ensayoIntegral, _conservarBaseSalto);
+
+    private Task EnsayarSqlDelCheckout(bool agregarAGit, string? huella, string perfil, string? referencia, bool integral,
+        bool conservarBase)
     {
         if (!PuedeUsarSqlActual || huella is null || _estadoEntrega is not { } estado) return Task.CompletedTask;
-        var argumentos = PlanesDeActualizacionService.ArgumentosParaEnsayarSqlActual(estado.Plan, huella, _perfilEnsayo, agregarAGit, conservarBase);
-        return IniciarDesacoplada(PlanesDeActualizacionService.AccionEnsayar, _perfilEnsayo, argumentos);
+        var argumentos = PlanesDeActualizacionService.ArgumentosParaEnsayarSqlActual(estado.Plan, huella, perfil,
+            agregarAGit, conservarBase, referencia, integral);
+        return IniciarDesacoplada(PlanesDeActualizacionService.AccionEnsayar, perfil, argumentos);
     }
 
     private Task EnsayarPublicado(bool instalacion)
@@ -343,7 +456,21 @@ public partial class PlanesDeActualizacionPagina
         return IniciarDesacoplada(instalacion ? PlanesDeActualizacionService.AccionInstalar : PlanesDeActualizacionService.AccionEnsayar, perfil, argumentos);
     }
 
-    private Task ReintentarSalto() => EnsayarSqlDelCheckout(true, _estadoEntrega?.Trial?.Sha256);
+    private Task ReintentarSalto()
+    {
+        var ensayo = _estadoEntrega?.Trial;
+        var huella = ensayo?.Sha256;
+        var integral = ensayo?.Result.Scope != "independent";
+        var argumentos = _salto.Ultimo is { PendienteDeGit: true, Datos.Sha256: { } huellaAnterior } ultimo
+            && string.Equals(huella, huellaAnterior, StringComparison.OrdinalIgnoreCase)
+            ? ultimo.Argumentos : null;
+        if (argumentos is null)
+            return EnsayarSqlDelCheckout(true, huella, _perfilEnsayo, _referenciaDeEnsayo, integral, false);
+
+        var perfil = PlanesDeActualizacionService.OpcionDeEnsayo(argumentos, "-Profile") ?? "";
+        var referencia = PlanesDeActualizacionService.OpcionDeEnsayo(argumentos, "-TrialReference");
+        return EnsayarSqlDelCheckout(true, huella, perfil, referencia, integral, false);
+    }
 
     private void CargarPasosDelPlan(ResultadoDeActualizacion resultado)
     {

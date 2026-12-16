@@ -34,7 +34,13 @@ public partial class PlanesDeActualizacionPagina
     private bool _confirmarDestino, _evidencia, _dialogo, _comparando;
     private bool _mostrarConfiguracion = true;
     private bool _agregarSaltoAGit = true, _agregarInstalacionAGit = true;
-    private bool _conservarBaseSalto, _conservarBaseInstalacion;
+    private bool _conservarBaseSalto, _conservarBaseInstalacion, _ensayoIntegral;
+    private string _referenciaDeEnsayo = "";
+    private string AlcanceDeEnsayo
+    {
+        get => _ensayoIntegral ? "integral" : "independent";
+        set => _ensayoIntegral = value == "integral";
+    }
     private const string OrigenCheckout = "checkout";
     private string _perfilInstalacion = "";
     private string _tag = "", _catalogoNuevo = "", _perfilSello = "", _perfilOrigen = "", _perfilDestino = "",
@@ -588,6 +594,7 @@ public partial class PlanesDeActualizacionPagina
         catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             if (preparaInstalacion) _errorAlIniciarBase = $"No se pudo iniciar la preparación. {ex.Message}";
+            if (accion == PlanesDeActualizacionService.AccionTraerReferencia) _resultadoCopia = (false, ex.Message);
             Barra.Informar(ex.Message, "estado-error");
         }
     }
@@ -618,6 +625,11 @@ public partial class PlanesDeActualizacionPagina
                 if (codigo is { } final)
                 {
                     var datos = PlanesDeActualizacionService.Resultado(estado);
+                    if (estado.Accion == PlanesDeActualizacionService.AccionTraerReferencia)
+                    {
+                        await AplicarResultadoDeCopia(estado, final, datos);
+                        break;
+                    }
                     if (esPreparacion)
                     {
                         if (preparaInstalacion || datos?.SourceMode == "consolidation" ||

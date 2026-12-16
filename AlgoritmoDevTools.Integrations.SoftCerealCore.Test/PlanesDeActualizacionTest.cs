@@ -20,6 +20,86 @@ public class PlanesDeActualizacionTest
         Assert.Equal(agregarAGit ? new[] { "-Stage" } : [], args.Skip(9));
     }
 
+    [Theory]
+    [InlineData(false, "ref de prueba", "-TrialReference")]
+    [InlineData(true, "ref de prueba", "-Integral")]
+    [InlineData(false, " ", null)]
+    public void AlEnsayarSqlDelCheckoutSoloUsaReferenciaAlternativaEnModoIndependiente(
+        bool integral, string referencia, string? opcion)
+    {
+        var args = PlanesDeActualizacionService.ArgumentosParaEnsayarSqlActual("plan.json", "abc", "local",
+            agregarAGit: true, conservarBase: true, referencia: referencia, integral: integral);
+
+        Assert.Contains("-Stage", args);
+        Assert.Contains("-KeepTrialDatabase", args);
+        Assert.Equal(integral, args.Contains("-Integral"));
+        if (opcion is not null) Assert.Contains(opcion, args);
+        Assert.Equal(opcion == "-TrialReference" ? referencia : null,
+            PlanesDeActualizacionService.OpcionDeEnsayo(args, "-TrialReference"));
+    }
+
+    [Theory]
+    [InlineData(true, "abc", "plan.json", "integral")]
+    [InlineData(false, "ABC", "plan.json", "independent")]
+    [InlineData(true, "anterior", "plan.json", null)]
+    [InlineData(true, "abc", "otro-plan.json", null)]
+    public void IdentificaUnFalloPrevioAlEnsayoDeLaRevisionActual(
+        bool integral, string huellaActual, string planActual, string? alcanceEsperado)
+    {
+        var argumentos = PlanesDeActualizacionService.ArgumentosParaEnsayarSqlActual("plan.json", "abc", "local",
+            agregarAGit: true, integral: integral).ToArray();
+        var estado = new EstadoDeEjecucion(PlanesDeActualizacionService.AccionEnsayar, "local", "ensayo.log", 0, DateTime.Now, null);
+        var intento = new EnsayoRegistrado(estado, new() { Error = "Falta la instalación acreditada." }, 1, argumentos);
+
+        Assert.Equal(alcanceEsperado, intento.AlcanceDelFalloPrevioAlEnsayo(planActual, huellaActual));
+        Assert.Null((intento with { Argumentos = ["db", "test-published-delivery"] })
+            .AlcanceDelFalloPrevioAlEnsayo(planActual, huellaActual));
+        Assert.Null((intento with { Datos = new() { Trial = new(false, "Falló SQL", null, null) } })
+            .AlcanceDelFalloPrevioAlEnsayo(planActual, huellaActual));
+    }
+
+    [Theory]
+    [InlineData(PlanesDeActualizacionService.AccionTraerReferencia, false)]
+    [InlineData(PlanesDeActualizacionService.AccionEnsayar, true)]
+    [InlineData(PlanesDeActualizacionService.AccionInstalar, true)]
+    public void UnaCopiaDeReferenciaEnCursoDebePoderLimpiarAntesDeSalir(string accion, bool sePuedeDetener)
+    {
+        var estado = new EstadoDeEjecucion(accion, "local", "operacion.log", 0, DateTime.Now, null);
+
+        Assert.Equal(sePuedeDetener, EjecucionDesacoplada.PuedeDetener(estado));
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("localhost,1433", true)]
+    [InlineData("TCP:127.0.0.1,1444", true)]
+    [InlineData("[::1]", true)]
+    [InlineData(@".\SQLExpress2025", true)]
+    [InlineData(@"LOCALHOST\SQLExpress2025", true)]
+    [InlineData(@"localhost\SQL_2025", true)]
+    [InlineData(@"servidor\SQLExpress2025", false)]
+    [InlineData(@"localhost\SQL-2025", false)]
+    [InlineData(@"localhost\abcdefghijklmnopq", false)]
+    [InlineData("localhost.example,1433", false)]
+    [InlineData("np:localhost", false)]
+    [InlineData("10.1.85.207,1433", false)]
+    public void CopiaDeReferenciaAdmiteSoloPerfilesDeLoopback(string? servidor, bool esperado)
+    {
+        Assert.Equal(esperado, PlanesDeActualizacionService.EsServidorDeReferenciaLocal(servidor));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("  Referencia local  ", "Referencia local")]
+    public void CopiaDeReferenciaFijaElPlanYElPerfilConfirmados(string? referencia, string? esperado)
+    {
+        var args = PlanesDeActualizacionService.ArgumentosParaTraerReferencia("plan.json", "abc", "local", "localhost,1433", referencia);
+
+        Assert.Equal(new[] { "db", "copy-upgrade-reference", "-Plan", "plan.json", "-Profile", "local",
+            "-ExpectedPlanSha256", "abc", "-ExpectedServer", "localhost,1433" }, args.Take(10));
+        Assert.Equal(esperado is null ? [] : new[] { "-TrialReference", esperado }, args.Skip(10));
+    }
+
     [Fact]
     public void EstadoDeCoreDistingueLaRevisionActualDeLaAnteriorEnGit()
     {
@@ -34,7 +114,7 @@ public class PlanesDeActualizacionTest
               "generatedSha256": "original",
               "current": true,
               "stagedCurrent": false,
-              "trial": {"result":{"ok":true,"message":"Aprobado"},"sha256":"candidato","mode":"checkout"},
+              "trial": {"result":{"ok":true,"message":"Aprobado","scope":"independent"},"sha256":"candidato","mode":"checkout"},
               "staged": {"status":"ok","branch":"entrega","files":[{"path":"upgrade.sql","sha256":"original"}]},
               "installation": {"path":"install.sql","manifest":"manifest.json","current":false,"stagedCurrent":false}
             }
@@ -42,6 +122,7 @@ public class PlanesDeActualizacionTest
 
         Assert.True(estado.SqlEditado);
         Assert.True(estado.Trial?.Result.Ok);
+        Assert.Equal("independent", estado.Trial?.Result.Scope);
         Assert.True(estado.Current);
         Assert.False(estado.StagedCurrent);
         Assert.Equal("original", Assert.Single(estado.Staged!.Files).Sha256);

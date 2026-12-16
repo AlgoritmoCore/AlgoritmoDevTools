@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using AlgoritmoDevTools.Integrations.SoftCerealCore.Actualizaciones;
 
 namespace AlgoritmoDevTools.Integrations.SoftCerealCore.Perfiles;
 
@@ -110,6 +111,10 @@ public static class EjecucionDesacoplada
         }
     }
 
+    /// <summary>La copia de referencia necesita terminar su limpieza antes de salir.</summary>
+    public static bool PuedeDetener(EstadoDeEjecucion estado) =>
+        estado.Accion != PlanesDeActualizacionService.AccionTraerReferencia;
+
     /// <summary>
     /// Corta la ejecución con todo su árbol (envoltorio, dev.ps1, dotnet ef). El envoltorio no llega a escribir el
     /// <c>.exit</c>, así que <see cref="CodigoDeSalida"/> devuelve -1. Una migración EF a medio aplicar se revierte
@@ -117,7 +122,7 @@ public static class EjecucionDesacoplada
     /// </summary>
     public static void Detener(EstadoDeEjecucion estado)
     {
-        if (!SigueVivo(estado))
+        if (!PuedeDetener(estado) || !SigueVivo(estado))
         {
             return;
         }
