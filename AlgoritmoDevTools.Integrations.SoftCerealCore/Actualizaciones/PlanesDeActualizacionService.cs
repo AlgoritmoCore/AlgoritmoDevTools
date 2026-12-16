@@ -60,7 +60,7 @@ public sealed record EdicionDelPlan(IReadOnlyCollection<EdicionDeOperacion> Edit
     string? DataStepsToken, IReadOnlyCollection<PasoSqlGeneral>? DataSteps,
     string? CatalogStepsToken, IReadOnlyDictionary<string, bool>? CatalogSteps);
 public sealed record SeleccionDeConsolidacion(string Rama, string Version, string? Acta, string PerfilInstalacion, string PerfilEnsayo,
-    bool PrepararActualizador = true, bool PrepararInstalador = true, string? ReferenciaDeEnsayo = null, bool EnsayoIntegral = false, string? UltimaCopiaAplicada = null);
+    bool PrepararActualizador = true, bool PrepararInstalador = true, string? ReferenciaDeEnsayo = null, bool EnsayoIntegral = false, string? UltimaCopiaAplicada = null, bool ValidarConCopiaLocal = false);
 
 public sealed record PublicacionSql(string Status, string? Tag, string? Remote, string? Message);
 public sealed record RevisionEnsayada(ResultadoDeEnsayo Result, string Sha256, string? Mode, string? StageError, string? PlanSha256 = null);
@@ -212,7 +212,7 @@ public sealed class PlanesDeActualizacionService
         var argumentos = new List<string> { "db", "test-upgrade", "-Plan", plan, "-UseCurrentSql", "-ExpectedSha256", huella };
         if (perfil.Length > 0) argumentos.AddRange(["-Profile", perfil]);
         if (integral) argumentos.Add("-Integral");
-        else if (!string.IsNullOrWhiteSpace(referencia)) argumentos.AddRange(["-TrialReference", referencia.Trim()]);
+        if (!string.IsNullOrWhiteSpace(referencia)) argumentos.AddRange(["-TrialReference", referencia.Trim()]);
         if (agregarAGit) argumentos.Add("-Stage");
         if (conservarBase) argumentos.Add("-KeepTrialDatabase");
         return argumentos;

@@ -21,11 +21,12 @@ public class PlanesDeActualizacionTest
     }
 
     [Theory]
-    [InlineData(false, "ref de prueba", "-TrialReference")]
-    [InlineData(true, "ref de prueba", "-Integral")]
+    [InlineData(false, "ref de prueba", "ref de prueba")]
+    [InlineData(true, " ref de prueba ", "ref de prueba")]
+    [InlineData(true, null, null)]
     [InlineData(false, " ", null)]
-    public void AlEnsayarSqlDelCheckoutSoloUsaReferenciaAlternativaEnModoIndependiente(
-        bool integral, string referencia, string? opcion)
+    public void AlEnsayarSqlDelCheckoutEnviaElCatalogoCuandoSeSeleccionaUnaReferenciaAlternativa(
+        bool integral, string? referencia, string? referenciaEsperada)
     {
         var args = PlanesDeActualizacionService.ArgumentosParaEnsayarSqlActual("plan.json", "abc", "local",
             agregarAGit: true, conservarBase: true, referencia: referencia, integral: integral);
@@ -33,9 +34,8 @@ public class PlanesDeActualizacionTest
         Assert.Contains("-Stage", args);
         Assert.Contains("-KeepTrialDatabase", args);
         Assert.Equal(integral, args.Contains("-Integral"));
-        if (opcion is not null) Assert.Contains(opcion, args);
-        Assert.Equal(opcion == "-TrialReference" ? referencia : null,
-            PlanesDeActualizacionService.OpcionDeEnsayo(args, "-TrialReference"));
+        Assert.Equal("local", PlanesDeActualizacionService.OpcionDeEnsayo(args, "-Profile"));
+        Assert.Equal(referenciaEsperada, PlanesDeActualizacionService.OpcionDeEnsayo(args, "-TrialReference"));
     }
 
     [Theory]

@@ -208,6 +208,7 @@
                                     <select class="campo" disabled="@Ocupado" @bind="AlcanceDeEnsayo" @bind:after="GuardarContexto">
                                         <option value="independent">Ensayo independiente</option>
                                         <option value="integral">Validación integral para publicar</option>
+                                        <option value="integral-local">Validación integral con copia local</option>
                                     </select>
                                 </label>
                                 <label class="salto-campo">Perfil de ensayo
@@ -219,16 +220,23 @@
                                         }
                                     </select>
                                 </label>
-                                @if (!_ensayoIntegral)
+                                @if (MostrarReferenciaDeEnsayo)
                                 {
                                     <label class="salto-campo">Nombre de la base de referencia
                                         <input class="campo" disabled="@Ocupado" @bind="_referenciaDeEnsayo" @bind:after="GuardarContexto"
-                                            placeholder="Nombre de referencia del plan" />
+                                            placeholder="@(_estadoEntrega?.Source?.Endpoint?.Database ?? "Nombre de referencia del plan")" />
                                     </label>
-                                    <p class="sub">Usa la referencia del perfil elegido y el SQL del checkout. Antes de publicar, ejecutá la validación integral.</p>
+                                    @if (_validarConCopiaLocal)
+                                    {
+                                        <p class="sub">Elegí el perfil de la copia local de la referencia del plan. Se requiere el instalador acreditado de la versión.</p>
+                                    }
+                                    else
+                                    {
+                                        <p class="sub">Usa la referencia del perfil elegido y el SQL del checkout. Antes de publicar, ejecutá la validación integral.</p>
+                                    }
                                     <button class="btn btn-secundario" disabled="@(CopiaSolicitada() is null)"
                                         @onclick="MostrarConfirmacionCopia">Traer referencia a localhost</button>
-                                    @if (!PlanesDeActualizacionService.EsServidorDeReferenciaLocal(perfiles.FirstOrDefault(p => p.Nombre == _perfilEnsayo)?.Servidor))
+                                    @if (!PerfilDeEnsayoLocal)
                                     {
                                         <p class="sub">Elegí un perfil de SQL Server local en Windows para traer la referencia.</p>
                                     }
@@ -275,7 +283,7 @@
                             <div class="salto-grupo-acciones">
                                 @if (!Publicada)
                                 {
-                                    <button class="btn btn-primario" disabled="@(!PuedeUsarSqlActual)" @onclick="() => EnsayarSqlDelCheckout()">@(_ensayoIntegral ? "Validar para publicar" : "Ensayar este archivo")</button>
+                                    <button class="btn btn-primario" disabled="@(!PuedeEnsayarConSeleccion)" @onclick="() => EnsayarSqlDelCheckout()">@(_ensayoIntegral ? "Validar para publicar" : "Ensayar este archivo")</button>
                                 }
                                 <button class="btn btn-secundario" disabled="@Ocupado" @onclick="VerSqlDelCheckout">Ver SQL</button>
                                 <button class="btn btn-secundario" @onclick="() => AbrirCarpetaDe(entrega.Path)">Abrir carpeta</button>

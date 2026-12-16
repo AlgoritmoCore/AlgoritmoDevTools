@@ -154,6 +154,7 @@ public partial class PlanesDeActualizacionPagina
                 _referenciaDeEnsayo = seleccion?.ReferenciaDeEnsayo ?? "";
                 _ultimaCopiaAplicada = seleccion?.UltimaCopiaAplicada;
                 _ensayoIntegral = seleccion?.EnsayoIntegral ?? false;
+                _validarConCopiaLocal = _ensayoIntegral && (seleccion?.ValidarConCopiaLocal ?? false);
                 _perfilInstalacion = seleccion?.PerfilInstalacion ?? perfil;
                 _prepararActualizador = seleccion?.PrepararActualizador ?? true;
                 _prepararInstalador = seleccion?.PrepararInstalador ?? true;
@@ -260,7 +261,7 @@ public partial class PlanesDeActualizacionPagina
     {
         if (_checkout is null || string.IsNullOrEmpty(_versionDestino) || !RaizActual(_raizAtendida ?? "")) return;
         try { PlanesDeActualizacionService.GuardarSeleccion(new(_checkout.Rama, _versionDestino, _rutaActa, _perfilInstalacion, _perfilEnsayo,
-            _prepararActualizador, _prepararInstalador, _referenciaDeEnsayo, _ensayoIntegral, _ultimaCopiaAplicada)); }
+            _prepararActualizador, _prepararInstalador, _referenciaDeEnsayo, _ensayoIntegral, _ultimaCopiaAplicada, _validarConCopiaLocal)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Barra.Informar("No se pudo guardar la selección de la versión.", "estado-advertencia");
@@ -344,7 +345,7 @@ public partial class PlanesDeActualizacionPagina
 
     private CopiaDeReferencia? CopiaSolicitada()
     {
-        if (_ensayoIntegral || !PuedeUsarSqlActual ||
+        if (!MostrarReferenciaDeEnsayo || !PuedeUsarSqlActual ||
             _estadoEntrega is not { PlanSha256: { } huella, Source: { Endpoint: { } origen } source })
             return null;
 
@@ -395,7 +396,6 @@ public partial class PlanesDeActualizacionPagina
             {
                 _perfilEnsayo = estado.Perfil;
                 _referenciaDeEnsayo = catalogo;
-                _ensayoIntegral = false;
                 _ultimaCopiaAplicada = log;
                 GuardarContexto();
             }
@@ -436,8 +436,21 @@ public partial class PlanesDeActualizacionPagina
         }
     }
 
-    private Task EnsayarSqlDelCheckout() => EnsayarSqlDelCheckout(_agregarSaltoAGit, _estadoEntrega?.Sha256,
-        _perfilEnsayo, _referenciaDeEnsayo, _ensayoIntegral, _conservarBaseSalto);
+    private bool MostrarReferenciaDeEnsayo => !_ensayoIntegral || _validarConCopiaLocal;
+    private bool PerfilDeEnsayoLocal => PlanesDeActualizacionService.EsServidorDeReferenciaLocal(
+        Perfiles.FirstOrDefault(p => p.Nombre == _perfilEnsayo)?.Servidor);
+    private string? NombreCopiaLocal => string.IsNullOrWhiteSpace(_referenciaDeEnsayo)
+        ? _estadoEntrega?.Source?.Endpoint?.Database : _referenciaDeEnsayo.Trim();
+    private bool PuedeEnsayarConSeleccion => PuedeUsarSqlActual &&
+        (!_validarConCopiaLocal || (PerfilDeEnsayoLocal && !string.IsNullOrWhiteSpace(NombreCopiaLocal)));
+
+    private Task EnsayarSqlDelCheckout()
+    {
+        if (!PuedeEnsayarConSeleccion) return Task.CompletedTask;
+        var referencia = _validarConCopiaLocal ? NombreCopiaLocal : _ensayoIntegral ? null : _referenciaDeEnsayo;
+        return EnsayarSqlDelCheckout(_agregarSaltoAGit, _estadoEntrega?.Sha256,
+            _perfilEnsayo, referencia, _ensayoIntegral, _conservarBaseSalto);
+    }
 
     private Task EnsayarSqlDelCheckout(bool agregarAGit, string? huella, string perfil, string? referencia, bool integral,
         bool conservarBase)
@@ -467,7 +480,13 @@ public partial class PlanesDeActualizacionPagina
             && string.Equals(huella, huellaAnterior, StringComparison.OrdinalIgnoreCase)
             ? ultimo.Argumentos : null;
         if (argumentos is null)
-            return EnsayarSqlDelCheckout(true, huella, _perfilEnsayo, _referenciaDeEnsayo, integral, false);
+        {
+            var referenciaSeleccionada = integral
+                ? _validarConCopiaLocal && PerfilDeEnsayoLocal ? NombreCopiaLocal : null
+                : _referenciaDeEnsayo;
+            if (integral && _validarConCopiaLocal && referenciaSeleccionada is null) return Task.CompletedTask;
+            return EnsayarSqlDelCheckout(true, huella, _perfilEnsayo, referenciaSeleccionada, integral, false);
+        }
 
         var perfil = PlanesDeActualizacionService.OpcionDeEnsayo(argumentos, "-Profile") ?? "";
         var referencia = PlanesDeActualizacionService.OpcionDeEnsayo(argumentos, "-TrialReference");

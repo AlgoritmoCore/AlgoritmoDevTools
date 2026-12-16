@@ -35,11 +35,16 @@ public partial class PlanesDeActualizacionPagina
     private bool _mostrarConfiguracion = true;
     private bool _agregarSaltoAGit = true, _agregarInstalacionAGit = true;
     private bool _conservarBaseSalto, _conservarBaseInstalacion, _ensayoIntegral;
+    private bool _validarConCopiaLocal;
     private string _referenciaDeEnsayo = "";
     private string AlcanceDeEnsayo
     {
-        get => _ensayoIntegral ? "integral" : "independent";
-        set => _ensayoIntegral = value == "integral";
+        get => _validarConCopiaLocal ? "integral-local" : _ensayoIntegral ? "integral" : "independent";
+        set
+        {
+            _ensayoIntegral = value is "integral" or "integral-local";
+            _validarConCopiaLocal = value == "integral-local";
+        }
     }
     private const string OrigenCheckout = "checkout";
     private string _perfilInstalacion = "";
