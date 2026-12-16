@@ -687,6 +687,11 @@
                     <button class="btn btn-secundario" disabled="@(Ocupado || HayCambios)" @onclick="Abrir">Abrir plan</button>
                 </div>
             </header>
+            @if (OtroCommitDisponible)
+            {
+                <p class="sub salto-ruta">El checkout de @_versionDestino está en otro commit <span class="mono">@_checkout!.Commit</span>.
+                    Si cambió el código, abrí las opciones y regenerá con el checkout actual. Si solo confirmaste los archivos SQL, conservá el destino del plan.</p>
+            }
             @if (!Publicada && _planVersionable)
             {
                 <div class="salto-grupo-acciones">
@@ -783,7 +788,12 @@
                         }
                         <button class="btn btn-primario" disabled="@(!PuedeGenerar)"
                                 aria-describedby="@(!Ocupado && MotivoParaNoGenerar is not null ? "salto-motivo-generar" : null)"
-                                @onclick="Generar">@(_comparando ? "Comparando…" : "Generar plan")</button>
+                                @onclick="Generar">@(_comparando ? "Comparando…" : OtroCommitDisponible ? "Generar con el commit del plan" : "Generar plan")</button>
+                        @if (OtroCommitDisponible)
+                        {
+                            <button class="btn btn-secundario" disabled="@(!PuedeGenerar)" @onclick="() => GenerarPlan(true)">Regenerar con el checkout actual</button>
+                            <p class="sub">Revisá las diferencias y repetí la validación integral después de cambiar el destino.</p>
+                        }
                     </div>
                 </fieldset>
             </div>

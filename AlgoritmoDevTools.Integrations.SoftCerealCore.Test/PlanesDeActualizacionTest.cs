@@ -100,6 +100,33 @@ public class PlanesDeActualizacionTest
         Assert.Equal(esperado is null ? [] : new[] { "-TrialReference", esperado }, args.Skip(10));
     }
 
+    [Theory]
+    [InlineData(true, true, "b", false, false, false)]  // La instalación acredita el destino.
+    [InlineData(true, false, null, true, true, false)]   // El salto acredita el destino.
+    [InlineData(true, true, "a", false, false, true)]   // La instalación era de otro commit.
+    [InlineData(true, false, "b", false, true, true)]   // Evidencia vencida.
+    [InlineData(true, false, "b", true, false, true)]   // Ensayo fallido.
+    [InlineData(false, true, "b", true, true, true)]    // Hubo cambios de código.
+    [InlineData(false, false, null, false, false, true)] // Plan previo a la preparación.
+    public void SoloLaConsolidacionSqlAcreditadaConservaElDestinoDelPlan(
+        bool revisionVigente, bool instalacion, string? origen, bool salto, bool aprobado, bool ofrecer)
+    {
+        var estado = JsonSerializer.Deserialize<EstadoDeConsolidacion>(JsonSerializer.Serialize(new
+        {
+            version = "2026.31.2", branch = "entrega", publication = new { status = "unpublished" },
+            targetCommit = "B", targetRevisionCurrent = revisionVigente, current = salto,
+            trial = new { result = new { ok = aprobado } },
+            installation = new { sourceCommit = origen, current = instalacion }
+        }), JsonSerializerOptions.Web)!;
+        var checkout = new CommitDelCheckout("2026.31.2", "C", "entrega");
+        Assert.Equal(ofrecer, estado.PuedeRegenerarConCheckout(checkout));
+        Assert.False(estado.PuedeRegenerarConCheckout(checkout with { Commit = "b" }));
+        Assert.False(estado.PuedeRegenerarConCheckout(checkout with { Version = "2026.31.3" }));
+        Assert.False(estado.PuedeRegenerarConCheckout(checkout with { Rama = "otra" }));
+        var publicada = estado with { Publication = estado.Publication with { Status = "published" } };
+        Assert.False(publicada.PuedeRegenerarConCheckout(checkout));
+    }
+
     [Fact]
     public void EstadoDeCoreDistingueLaRevisionActualDeLaAnteriorEnGit()
     {

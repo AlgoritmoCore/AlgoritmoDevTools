@@ -1,0 +1,165 @@
+@using AlgoritmoDevTools.UI.Servicios
+@inject IDialogosDelSistema Dialogos
+@inject BarraDeEstado Barra
+@inject Avisos Avisos
+@implements IDisposable
+
+<TituloDePagina Texto="Preparar versión" />
+
+<div class="planes-de-actualizacion salto-formulario">
+    <section class="salto-panel">
+        <header class="salto-cabecera">
+            <h2>Repositorios locales</h2>
+            <button class="btn btn-secundario" disabled="@Ocupada" @onclick="Cargar">Actualizar estado</button>
+        </header>
+        <div class="salto-campos">
+            <div>
+                <h3>Core · @_estado?.CoreBranch <span class="mono" title="@_estado?.CoreCommit">@Corto(_estado?.CoreCommit)</span></h3>
+                <p class="sub salto-ruta">@_core</p>
+            </div>
+            <div>
+                <h3>Frontend · @_estado?.FrontendBranch <span class="mono" title="@_estado?.FrontendCommit">@Corto(_estado?.FrontendCommit)</span></h3>
+                <p class="sub salto-ruta">@_uiRoot</p>
+                <div class="salto-grupo-acciones">
+                    <button class="btn btn-secundario" disabled="@Ocupada" @onclick="ElegirCarpeta">Elegir carpeta del frontend</button>
+                </div>
+            </div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(_estado?.Message))
+        {
+            <p class="linea-estado">@_estado.Message</p>
+        }
+    </section>
+
+    @if (_estado is { } estado && string.IsNullOrWhiteSpace(estado.PreparedVersion))
+    {
+        <section class="salto-panel">
+            <h2>1. Definir la versión</h2>
+            <p class="sub">Confirmá el código en Git antes de preparar. La vista previa permite revisar el alcance sin modificar los repositorios.</p>
+            <fieldset disabled="@Ocupada">
+                <div class="salto-campos">
+                    <label class="salto-campo">Tipo de versión
+                        <select class="campo" @bind="_tipo">
+                            <option value="patch">Parche</option>
+                            <option value="current">Nueva línea Current</option>
+                            <option value="lts">Nueva línea LTS</option>
+                        </select>
+                    </label>
+                    @if (Parche)
+                    {
+                        <label class="salto-campo">Línea
+                            <input class="campo mono" @bind="_linea" @bind:event="oninput" placeholder="2026.31" />
+                        </label>
+                        <label class="salto-campo">Componentes
+                            <select class="campo" @bind="_componentes">
+                                <option value="full">Backend y frontend</option>
+                                <option value="backend">Todo el backend</option>
+                                <option value="frontend">Solo frontend</option>
+                                <option value="compose">Solo Compose</option>
+                                <option value="selectivo">Elegir servicios</option>
+                            </select>
+                        </label>
+                    }
+                    else
+                    {
+                        <label class="salto-campo">Año
+                            <input class="campo mono" @bind="_anio" @bind:event="oninput" inputmode="numeric" />
+                        </label>
+                    }
+                    @if (FaltaBase)
+                    {
+                        <div class="salto-campo">
+                            <label for="version-base">Última versión publicada de la cadena SQL</label>
+                            <input id="version-base" class="campo mono" @bind="_base" @bind:event="oninput" @bind:after="() => _baseConfirmada = false" placeholder="2026.31.1" />
+                            <label><input type="checkbox" @bind="_baseConfirmada" /> Confirmo @_base como línea base</label>
+                        </div>
+                    }
+                    else if (!string.IsNullOrEmpty(estado.Baseline))
+                    {
+                        <div class="salto-campo">Línea base SQL <strong class="mono">@estado.Baseline</strong></div>
+                    }
+                </div>
+                @if (Selectivo)
+                {
+                    <div class="salto-campos">
+                        @foreach (var nombre in estado.Services.Append("frontend").Distinct(StringComparer.OrdinalIgnoreCase))
+                        {
+                            <label @key="nombre"><input type="checkbox" checked="@_seleccion.Contains(nombre)"
+                                @onchange="e => Seleccionar(nombre, e.Value is true)" /> @nombre</label>
+                        }
+                    </div>
+                    @if (_seleccion.Count == 0)
+                    {
+                        <p class="sub">Seleccioná al menos un componente.</p>
+                    }
+                }
+                <div class="salto-campos">
+                    <label class="salto-campo">Incidencia (opcional)<input class="campo" @bind="_incidencia" @bind:event="oninput" /></label>
+                    <label class="salto-campo">Aviso (opcional)<input class="campo" @bind="_aviso" @bind:event="oninput" /></label>
+                </div>
+            </fieldset>
+            <div class="salto-grupo-acciones">
+                <button class="btn btn-secundario" disabled="@(!PuedeCalcular)" @onclick="Calcular">Calcular vista previa</button>
+            </div>
+        </section>
+        @if (_previa is { } previa && previa.Solicitud == Solicitud)
+        {
+            var version = previa.Resultado;
+            <section class="salto-panel">
+                <h2>Vista previa · @version.SuiteVersion</h2>
+                <div class="salto-campos">
+                    <div>Backend <strong>@version.BackendVersion</strong> · @(version.BuildBackend is true ? "Construir" : "Reutilizar")</div>
+                    <div>Frontend <strong>@version.FrontendVersion</strong> · @(version.BuildFrontend ? "Construir" : "Reutilizar")</div>
+                </div>
+                <p class="sub salto-ruta">Componentes · @(string.IsNullOrWhiteSpace(version.Components) ? "Suite completa" : version.Components)</p>
+                @if (version.BuildBackend is true && version.BackendServicesVersion != version.BackendVersion)
+                {
+                    <p class="sub">Servicios seleccionados y destino SQL · @version.BackendServicesVersion</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(version.Message))
+                {
+                    <p class="linea-estado estado-advertencia">@version.Message</p>
+                }
+                <p class="sub">Se crearán commits locales de preparación. El envío a Git y la publicación se hacen por separado.</p>
+                <div class="salto-grupo-acciones">
+                    <button class="btn btn-primario" disabled="@(Ocupada || !previa.PermiteAplicar(Solicitud))" @onclick="Preparar">
+                        Confirmar y preparar @version.SuiteVersion
+                    </button>
+                </div>
+            </section>
+        }
+    }
+    else if (_estado?.PreparedVersion is { Length: > 0 } preparada)
+    {
+        <section class="salto-panel">
+            @if (_estado.BuildBackend is false)
+            {
+                <h2>2. Reutilizar la entrega SQL</h2>
+                <p class="sub">La versión @preparada conserva la entrega SQL anterior porque no se construye el backend.</p>
+            }
+            else
+            {
+                <h2>2. Consolidar el SQL de @(_estado.BackendServicesVersion ?? preparada)</h2>
+                <p class="sub">Generá la instalación, revisá el plan de actualización y ejecutá la validación integral. Confirmá en Git los scripts y las evidencias.</p>
+                <div class="salto-grupo-acciones">
+                    <button class="btn btn-secundario" disabled="@Ocupada" @onclick="AbrirPlanes">Abrir planes de actualización</button>
+                </div>
+            }
+        </section>
+        <section class="salto-panel">
+            <h2>3. Verificar la entrega</h2>
+            <p class="sub">Verificá la versión consolidada antes de hacer push. Si la verificación se aprueba, enviá los commits de ambos repositorios para que Building verifique, construya y publique.</p>
+            <div class="salto-grupo-acciones">
+                <button class="btn btn-primario" disabled="@Ocupada" @onclick="Verificar">Verificar @preparada</button>
+            </div>
+        </section>
+    }
+    @if (_tarea is not null)
+    {
+        <div role="status"><span class="girando"></span> @_tarea</div>
+    }
+    @if (_error is not null)
+    {
+        <div role="alert" class="estado-error salto-ruta">@_error</div>
+    }
+</div>

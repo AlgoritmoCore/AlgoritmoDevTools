@@ -67,7 +67,9 @@
                 }
                 else if (_seleccionada?.Componente is not null)
                 {
-                    <DynamicComponent Type="_seleccionada.Componente" @key="_seleccionada.Id" />
+                    <CascadingValue Name="AbrirHerramienta" Value="@(EventCallback.Factory.Create<HerramientaUI>(this, Abrir))">
+                        <DynamicComponent Type="_seleccionada.Componente" @key="_seleccionada.Id" />
+                    </CascadingValue>
                 }
                 else if (_seleccionada is not null)
                 {

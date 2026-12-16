@@ -52,6 +52,7 @@ Cada una tiene su documento de referencia, con sus reglas, sus decisiones y sus 
 
 | Herramienta | Qué hace | Documento |
 |---|---|---|
+| **Preparar versión** | Calcular y confirmar la versión local y verificar la entrega consolidada antes del push | [referencia](AlgoritmoDevTools.Integrations.SoftCerealCore/Actualizaciones/README.referencia-tecnica-funcional-preparar-version.md) |
 | **Migraciones** (antes Commands Maker) | Comandos `./ef.ps1` por dominio y contexto con el perfil activo, y actualizar (db 31) o crear (db 30) la base del perfil | [referencia](AlgoritmoDevTools.Tools.CommandsMaker/README.referencia-tecnica-funcional-commands-maker.md) |
 | **Perfiles de desarrollo** | Perfiles SQL de `dev.ps1`: elegir, crear, verificar, adoptar, crear o actualizar la base | [referencia](AlgoritmoDevTools.Tools.Perfiles/README.referencia-tecnica-funcional-perfiles-de-desarrollo.md) |
 | **Schema Change Detector** | Si los commits traídos exigen migraciones | [referencia](AlgoritmoDevTools.Tools.ModelDriftChecker/README.referencia-tecnica-funcional-schema-change-detector.md) |

@@ -75,8 +75,23 @@ public sealed record EstadoDeConsolidacion(string Version, string Branch, string
     PublicacionSql Publication, string Plan, string Path, string? Sha256, string? GeneratedSha256,
     RevisionEnsayada? Trial, bool Current, ResultadoDeGit? Git, ResultadoDeGit? Staged, bool StagedCurrent,
     InstalacionAcreditada Installation, string? PlanSha256 = null, string? GeneratedPlanSha256 = null,
-    bool CollationMigrationRequired = false, DateTimeOffset? ResetAt = null)
+    bool CollationMigrationRequired = false, DateTimeOffset? ResetAt = null, bool TargetRevisionCurrent = false)
 {
+    public bool PuedeRegenerarConCheckout(CommitDelCheckout checkout)
+    {
+        if (Publication.Status != "unpublished" || checkout.Version != Version || checkout.Rama != Branch
+            || string.IsNullOrEmpty(TargetCommit)
+            || string.Equals(TargetCommit, checkout.Commit, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        // Core examina todos los commits del rango. Un ensayo reciente por sí solo
+        // no demuestra que el destino del plan siga representando el código actual.
+        var instalacionVigente = Installation.Current
+            && string.Equals(Installation.SourceCommit, TargetCommit, StringComparison.OrdinalIgnoreCase);
+        var saltoVigente = Current && Trial?.Result?.Ok == true;
+        return !TargetRevisionCurrent || !(instalacionVigente || saltoVigente);
+    }
+
     public bool SqlEditado => Sha256 is not null && !string.Equals(Sha256, GeneratedSha256, StringComparison.OrdinalIgnoreCase);
 }
 

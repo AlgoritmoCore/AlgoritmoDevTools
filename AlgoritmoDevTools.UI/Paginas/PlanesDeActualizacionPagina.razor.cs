@@ -234,13 +234,16 @@ public partial class PlanesDeActualizacionPagina
                 "-Profile", _perfilInstalacion, "-Seal"]);
     }
 
-    private async Task Generar()
+    private Task Generar() => GenerarPlan(false);
+
+    private async Task GenerarPlan(bool usarCheckout)
     {
-        if (!PuedeGenerar || !await VerificarCheckoutAntesDeEscribir()) return;
+        if (!PuedeGenerar || (usarCheckout && !OtroCommitDisponible) || !await VerificarCheckoutAntesDeEscribir()) return;
+        var destino = usarCheckout ? _checkout!.Commit : CommitParaPlan!;
         var origen = OrigenSeleccionado!;
         var catalogo = string.IsNullOrWhiteSpace(_catalogoOrigen) ? origen.Database : _catalogoOrigen.Trim();
         var args = new List<string> { "db", "plan-upgrade", "-From", origen.Commit ?? origen.Version!,
-            "-ToVersion", _versionDestino, "-TargetCommit", CommitParaPlan!, "-Profile", _perfilDestino, "-ReferenceDatabase", catalogo,
+            "-ToVersion", _versionDestino, "-TargetCommit", destino, "-Profile", _perfilDestino, "-ReferenceDatabase", catalogo,
             "-InteractiveGit" };
         if (origen.Profile is { } perfil) args.AddRange(["-ReferenceProfile", perfil]);
         if (!string.IsNullOrWhiteSpace(_catalogoDestino)) args.AddRange(["-TargetDatabase", _catalogoDestino.Trim()]);

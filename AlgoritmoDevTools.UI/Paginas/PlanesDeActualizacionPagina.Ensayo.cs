@@ -50,6 +50,8 @@ public partial class PlanesDeActualizacionPagina
         ?? (_actaInstalacion?.Version == _versionDestino ? _actaInstalacion?.Commit : null);
     private string? RutaPlanOficial => _estadoEntrega?.Plan;
     private string? CommitParaPlan => _estadoEntrega?.TargetCommit ?? _checkout?.Commit;
+    private bool OtroCommitDisponible => _checkout is { } actual && actual.Version == _versionDestino
+        && _estadoEntrega?.PuedeRegenerarConCheckout(actual) == true;
     private bool ActaVigente => _actaInstalacion is { } acta && acta.Version == _versionDestino
         && (acta.SourceMode != "consolidation" || string.Equals(acta.Commit, _checkout?.Commit, StringComparison.OrdinalIgnoreCase));
     private bool PuedeUsarSqlActual => !Ocupado && Editable && !HayCambios
