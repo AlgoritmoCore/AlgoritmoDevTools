@@ -273,7 +273,8 @@ public sealed class PlanesDeActualizacionService
                 await File.WriteAllTextAsync(lote, JsonSerializer.Serialize(solicitud, Json), cancelacion);
                 args.AddRange(["-Edit", lote]);
             }
-            var ejecucion = await _lanzador.EjecutarAsync(args, (linea, _) => consola(linea), cancelacion);
+            var ejecucion = await _lanzador.EjecutarAsync(args, (linea, _) => consola(linea), cancelacion,
+                requierePowerShell7: true);
             return (ejecucion.ExitCode, File.Exists(resultado)
                 ? JsonSerializer.Deserialize<T>(File.ReadAllText(resultado), Json)
                 : default);
@@ -303,7 +304,7 @@ public sealed class PlanesDeActualizacionService
                     throw new IOException("Ya existe el archivo de resultado de la operación.");
                 return LanzadorDevPs1.IniciarDesacoplado(
                     esEnsayo ? [.. argumentos, "-ProgressJson", "-Result", resultado] : [.. argumentos, "-Result", resultado],
-                    log, capturarProgreso: esEnsayo);
+                    log, capturarProgreso: esEnsayo, requierePowerShell7: true);
             },
             identificadorLog: $"-{Guid.NewGuid():N}");
         var registro = new RegistroDeSeguimiento(estado,

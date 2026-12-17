@@ -2,6 +2,8 @@
 
 **Planes de actualización** trabaja sobre el checkout de AlgoritmoCore elegido en **Configuraciones → Repositorios**. DevTools muestra las decisiones, el avance y los resultados. Core compara los catálogos, escribe los artefactos, ejecuta los ensayos y agrega los archivos acreditados al índice de Git. El commit de entrega queda a cargo de quien consolida.
 
+Esta pantalla requiere PowerShell 7. DevTools usa `SOFTCEREALCORE_PWSH` si apunta a un ejecutable, o busca `pwsh.exe` en el PATH y en la instalación estándar de Windows.
+
 ## Flujo vigente
 
 1. **Cargar versión** consulta la rama, el commit destino, el origen acreditado y el estado de publicación. Recarga el plan y actualiza las fechas de modificación de `plan.json`, `upgrade.sql` e `install.sql`, además de las huellas del SQL. También recupera resultados de ensayos ejecutados por CLI.

@@ -13,6 +13,15 @@ namespace AlgoritmoDevTools.Integrations.SoftCerealCore.Perfiles;
 /// <remarks>Referencia: AlgoritmoDevTools.Tools.Perfiles/README.referencia-tecnica-funcional-perfiles-de-desarrollo.md.</remarks>
 public sealed class LanzadorDevPs1
 {
+    private const string RequisitoPowerShell7 =
+        "Planes de actualización requiere PowerShell 7. Instalalo y reiniciá DevTools, o configurá SOFTCEREALCORE_PWSH con la ruta a pwsh.exe.";
+
+    private const string PowerShellAnteriorA7 = "if ($PSVersionTable.PSVersion.Major -lt 7)";
+    private const string RechazarPowerShellAnterior =
+        PowerShellAnteriorA7 + " { [Console]::Error.WriteLine('" + RequisitoPowerShell7 + "'); exit 1 }";
+    private const string RechazarPowerShellAnteriorConLog =
+        PowerShellAnteriorA7 + " { throw '" + RequisitoPowerShell7 + "' }";
+
     // Windows PowerShell 5.1 escribe la salida redirigida en la página de códigos OEM: el envoltorio la pasa a UTF-8
     // y apaga Write-Progress, que sin consola sólo ensucia la salida.
     private const string Envoltorio = """
@@ -240,7 +249,7 @@ public sealed class LanzadorDevPs1
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlgoritmoDevTools", "Perfiles");
 
     /// <summary>PowerShell a usar: <c>SOFTCEREALCORE_PWSH</c> (como dev.sh), <c>pwsh</c> si está en el PATH, o Windows PowerShell.</summary>
-    public static string Ejecutable()
+    public static string Ejecutable(bool requierePowerShell7 = false)
     {
         var elegido = Environment.GetEnvironmentVariable("SOFTCEREALCORE_PWSH");
         if (!string.IsNullOrWhiteSpace(elegido) && File.Exists(elegido))
@@ -249,19 +258,28 @@ public sealed class LanzadorDevPs1
         }
         var pwsh = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Select(carpeta => Path.Combine(carpeta.Trim(), "pwsh.exe"))
+            .Select(carpeta => carpeta.Trim())
+            .Select(carpeta => Path.Combine(requierePowerShell7 ? carpeta.Trim('"') : carpeta, "pwsh.exe"))
             .FirstOrDefault(File.Exists);
-        return pwsh ?? "powershell.exe";
+        if (pwsh is not null) return pwsh;
+        if (!requierePowerShell7) return "powershell.exe";
+
+        var instalado = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "PowerShell", "7", "pwsh.exe");
+        return File.Exists(instalado) ? instalado : throw new InvalidOperationException(RequisitoPowerShell7);
     }
 
     /// <summary>Corre <c>dev.ps1</c> con la salida en vivo. No tira por el código de salida.</summary>
     public Task<ProcessRunner.ProcessResult> EjecutarAsync(
         IEnumerable<string> argumentos,
         Action<string, bool>? alRecibirLinea,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default,
+        bool requierePowerShell7 = false) =>
         ProcessRunner.RunStreamingAsync(
-            Ejecutable(),
-            [.. ArgumentosBase(Script("ejecutar-dev.ps1", Envoltorio)), RutasDeTrabajo.DevScript, .. argumentos],
+            Ejecutable(requierePowerShell7),
+            [.. ArgumentosBase(requierePowerShell7
+                ? Script("ejecutar-dev-pwsh7.ps1", Envoltorio.Replace("& $destino @resto", RechazarPowerShellAnterior + "\n& $destino @resto"))
+                : Script("ejecutar-dev.ps1", Envoltorio)), RutasDeTrabajo.DevScript, .. argumentos],
             RutasDeTrabajo.AlgoritmoCore,
             alRecibirLinea,
             cancellationToken: cancellationToken);
@@ -305,18 +323,24 @@ public sealed class LanzadorDevPs1
     /// Lanza dev.ps1 sin consola y sin atarlo a DevTools: no comparte la salida estándar, así que cerrar la aplicación
     /// no lo corta. Devuelve el PID; la salida queda en <paramref name="log"/>.
     /// </summary>
-    public static int IniciarDesacoplado(IEnumerable<string> argumentos, string log, bool capturarProgreso = false)
+    public static int IniciarDesacoplado(IEnumerable<string> argumentos, string log, bool capturarProgreso = false,
+        bool requierePowerShell7 = false)
     {
         var psi = new ProcessStartInfo
         {
-            FileName = Ejecutable(),
+            FileName = Ejecutable(requierePowerShell7),
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = RutasDeTrabajo.AlgoritmoCore
         };
-        var envoltorio = capturarProgreso
-            ? Script("ejecutar-dev-progreso.ps1", EnvoltorioConProgreso)
-            : Script("ejecutar-dev-log.ps1", EnvoltorioConLog);
+        var nombre = capturarProgreso ? "ejecutar-dev-progreso" : "ejecutar-dev-log";
+        var contenido = capturarProgreso ? EnvoltorioConProgreso : EnvoltorioConLog;
+        if (requierePowerShell7)
+        {
+            nombre += "-pwsh7";
+            contenido = contenido.Replace("& $destino @resto", RechazarPowerShellAnteriorConLog + "\n    & $destino @resto");
+        }
+        var envoltorio = Script(nombre + ".ps1", contenido);
         foreach (var argumento in (string[])[.. ArgumentosBase(envoltorio), log, RutasDeTrabajo.DevScript, .. argumentos])
         {
             psi.ArgumentList.Add(argumento);
