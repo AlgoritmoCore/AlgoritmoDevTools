@@ -223,12 +223,13 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
 
     /// <summary>
     /// Al terminar una tanda (OK, con fallas o detenida): borra las cookies y el localStorage de la app en el perfil y
-    /// cierra el browser, así la próxima arranca uno nuevo que sólo trae la sesión guardada. Lo salva la pestaña de un
-    /// tramo corrido solo, retenida para seguir desde su marca, mientras la tanda no se haya detenido.
+    /// cierra el browser, así la próxima arranca uno nuevo que sólo trae la sesión guardada. Lo salvan, mientras la tanda
+    /// no se haya detenido, la pestaña de un tramo corrido solo (retenida para seguir desde su marca) y la app que quedó
+    /// abierta porque el último caso terminó bien.
     /// </summary>
     private async Task LimpiarYCerrarNavegadorAsync(ConfiguracionDePruebas configuracion, bool detenida)
     {
-        if (_retenido is not null && !detenida)
+        if ((_retenido is not null || _appAbierta is not null) && !detenida)
         {
             return;
         }
@@ -250,6 +251,7 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
     public async Task CerrarNavegadorAsync()
     {
         _retenido = null;
+        _appAbierta = null;
         if (_navegador is not null)
         {
             await _navegador.DisposeAsync();
@@ -489,6 +491,7 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
     {
         _cancelacion?.Cancel();
         _ = SoltarTramoRetenidoAsync();
+        _ = SoltarAppAbiertaAsync();
         Interlocked.Exchange(ref _soltarControl, null)?.TrySetResult();
         UltimoCuadro = null;
         try
@@ -629,7 +632,10 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
             }
             var navegador = await NavegadorAsync(configuracion, cancelacion);
             var seguir = await TomarParaSeguirAsync(opciones, plan, navegador);
-            if (seguir is null)
+            // La app que dejó abierta la tanda anterior: el primer caso no la vuelve a arrancar. Se decide antes de limpiar
+            // el localStorage, que con la app abierta no se toca (la app lo escucha y cambiaría de sesión).
+            var abierta = seguir is null ? await TomarAppAbiertaAsync(opciones, navegador, configuracion.UrlBase, repos.GetValueOrDefault("ui")) : null;
+            if (seguir is null && abierta is null)
             {
                 // Lo que la app dejó en el localStorage del perfil en corridas anteriores (su contexto de trabajo, por
                 // ejemplo) no se arrastra: la tanda arranca con el que se guardó al entrar, que el script repone.
@@ -651,6 +657,12 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
                 return;
             }
             var (vigente, detalle) = await EstadoDeSesionAsync(cancelacion);
+            if (!vigente && abierta is not null)
+            {
+                // Con la sesión vencida, la app abierta quedó con la anterior: se cierra y el primer caso la arranca de nuevo.
+                await CerrarPestaniaAsync(abierta.Navegador, abierta.Pestania);
+                abierta = null;
+            }
             if (!vigente && await EsperarLoginAsync(detalle, cancelacion) is { } sinLogin)
             {
                 NoCorre(sinLogin);
@@ -666,11 +678,13 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
 
             async Task TrabajadorAsync(int numero)
             {
-                // El primer trabajador sigue en la pestaña que dejó el tramo anterior, si se pidió y todavía sirve.
+                // El primer trabajador sigue en la pestaña que dejó el tramo anterior, si se pidió y todavía sirve, o en la
+                // app que dejó abierta la tanda anterior.
                 var siguiendo = numero == 0 ? seguir : null;
-                Pestania? pestania = siguiendo?.Pestania;
-                NavegadorDePruebas? deLaPestania = siguiendo?.Navegador;
-                var arrancada = siguiendo is not null;
+                var reusada = numero == 0 ? abierta : null;
+                Pestania? pestania = siguiendo?.Pestania ?? reusada?.Pestania;
+                NavegadorDePruebas? deLaPestania = siguiendo?.Navegador ?? reusada?.Navegador;
+                var arrancada = siguiendo is not null || reusada is not null;
                 while (true)
                 {
                     Plan.Paso? siguiente = null;
@@ -713,7 +727,8 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
                         senial.Release(trabajadores);
                     }
                 }
-                if (pestania is not null && deLaPestania is { Vivo: true })
+                if (pestania is not null && deLaPestania is { Vivo: true }
+                    && !DejarAppAbierta(pestania, deLaPestania, arrancada, opciones, configuracion.UrlBase, repos.GetValueOrDefault("ui"), cancelacion))
                 {
                     await CerrarPestaniaAsync(deLaPestania, pestania);
                 }

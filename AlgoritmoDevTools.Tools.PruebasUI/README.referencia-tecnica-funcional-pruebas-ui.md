@@ -208,8 +208,8 @@ Plan y decisiones: `.planes/DevTools/PruebasUI/PruebasUI - Pruebas de pantalla d
     (compara con lo pedido al lanzar, `_lanzadoConPuerto`, no con el transporte: un pipe que no respondió cae en puerto
     y se relanzaría siempre). Antes de eso, Instalación seguía marcando «CDP · revisar» con el valor ya en `false`.
   - Al terminar el diagnóstico, **volver a `false`**. `.pruebas-ui` es un repo: no commitear `pruebas.json` con `true`.
-- **Vida**: arranca al primer uso y, al terminar cada tanda, se limpia y se cierra (ver «El localStorage es del origen
-  donde quedó la app»). Login y grabación lo cierran para abrir Edge con ventana. Se cierra con `Browser.close`; si no responde, `Kill(entireProcessTree)` sobre su propio proceso. El que
+- **Vida**: arranca al primer uso. Al terminar cada tanda se limpia y se cierra, salvo que quede la app abierta o un
+  tramo retenido (ver «El localStorage es del origen donde quedó la app»). Login y grabación lo cierran para abrir Edge con ventana. Se cierra con `Browser.close`; si no responde, `Kill(entireProcessTree)` sobre su propio proceso. El que
   quedó vivo de una sesión anterior se reconoce por `devtools-pid.txt` (número y hora de arranque) en el perfil.
 - **Una ventana por pestaña** (`Target.createTarget` con `newWindow: true`). Sin eso, las pestañas que no están al frente
   no dibujan cuadros y el chequeo "quieto" se quedaba esperando (verificado: la suite se colgaba).
@@ -327,14 +327,36 @@ una corrida anterior. Ahora:
   contexto principal, que se abre y se cierra (`Target.attachToTarget` directo, sin `Pestania`, que quedaría suscripta a
   los eventos del canal). Que el error venga de que el browser no tiene partición de almacenamiento es una hipótesis
   leída de cómo funciona Chromium: si con la pestaña sigue el aviso, el localStorage viejo no se está borrando.
-- **Al terminar cada tanda (OK, con fallas o detenida) el browser se limpia y se cierra**
-  (`ServicioDePruebas.LimpiarYCerrarNavegadorAsync`, en el `finally` de `CorrerAsync`): borra todas las cookies del
-  contexto principal (`NavegadorDePruebas.BorrarCookiesAsync`, `Storage.clearCookies`) y el localStorage del origen de
-  la app, y cierra el proceso (`CerrarNavegadorAsync`). La tanda siguiente lanza un browser nuevo, que repone sólo la
-  sesión guardada en `SESION` (`NavegadorAsync` → `RestaurarAsync`). Detener pasa por el mismo `finally`. **Excepción**:
-  si un tramo corrido solo dejó su pestaña retenida y la tanda no se detuvo, no se limpia ni se cierra, porque «seguir
-  desde la marca» necesita esa pestaña viva con su estado. La sesión guardada no se borra: lo que se limpia es el
-  perfil.
+- **Al terminar una tanda el browser se limpia y se cierra, salvo que quede algo para reusar**
+  (`ServicioDePruebas.LimpiarYCerrarNavegadorAsync`, en el `finally` de `CorrerAsync`). Limpiar es borrar todas las
+  cookies del contexto principal (`NavegadorDePruebas.BorrarCookiesAsync`, `Storage.clearCookies`) y el localStorage del
+  origen de la app, y cerrar el proceso (`CerrarNavegadorAsync`). La tanda siguiente lanza un browser nuevo, que repone
+  solo la sesión guardada en `SESION` (`NavegadorAsync` → `RestaurarAsync`). La sesión guardada no se borra: lo que se
+  limpia es el perfil. Si la tanda **no se detuvo**, no se limpia ni se cierra cuando queda una de estas dos cosas:
+  - un tramo corrido solo dejó su pestaña retenida, porque «seguir desde la marca» la necesita viva con su estado;
+  - quedó la **app abierta** (ver el punto siguiente).
+
+  **Detener** siempre limpia y cierra. También cierran todo el login (con ventana o automático), descartar la sesión y
+  cerrar DevTools.
+- **La app queda abierta entre tandas** (`ServicioDePruebas.AppAbierta.cs`, pedido del 04/12). Arrancar la app es lo
+  que más tarda. Medido el 04/12 en el primer caso de cada tanda: «Abrir la app» de 28 a 39 s y «Esperar el espacio de
+  trabajo» de **128 a 151 s**, porque la app carga caché y metadatos. Los casos siguientes de la misma tanda tardan
+  unos 11 s, porque reusan la pestaña. Para que la tanda siguiente también la reuse:
+  - Al terminar, cada trabajador deja su pestaña como app abierta (`DejarAppAbierta`) en lugar de cerrarla. Lo hace si
+    su último caso terminó bien (`arrancada`: una falla o la sesión vencida la ponen en false), si la tanda no se detuvo
+    ni corrió aislada y si no quedó ya otra (con varios trabajadores gana el primero).
+  - Al empezar, una tanda que no sigue un tramo retenido la toma (`TomarAppAbiertaAsync`). La condición es que sea el
+    mismo browser, que la pestaña siga en el panel, que la URL de la app sea la misma, que la tanda no sea aislada y que
+    la **versión del repo de la UI** (`Versiones.DelRepo`, con la huella de lo no commiteado) no haya cambiado. Si la
+    UI cambió, la pestaña tiene el wasm viejo. Si no sirve, la cierra y el primer caso arranca la app como siempre.
+  - Con la app abierta, el primer caso pasa por `PrepararSiguienteCasoAsync`, que cierra los diálogos y navega a la
+    principal, en lugar de `AbrirLaAppAsync`.
+  - Con la app abierta **no se borra el localStorage al empezar la tanda**. La app escucha los cambios de ese
+    almacenamiento (`softcereal.sesion-cambio` en `seguridad.js`) y cambiaría de sesión.
+  - Si `EstadoDeSesionAsync` dice que la sesión no está vigente, la app abierta se cierra antes del login, porque quedó
+    con la sesión anterior.
+  - No reemplazar la condición de la versión de la UI por «el front responde». Un front reiniciado con código nuevo
+    responde igual, y la pestaña seguiría corriendo el wasm de antes.
 - `AppRespondeAsync` acepta el certificado de desarrollo en localhost.
 
 Origen del cambio: las corridas del 02/12 (15:19 a 16:08) se cayeron con «An unhandled error has occurred» en
