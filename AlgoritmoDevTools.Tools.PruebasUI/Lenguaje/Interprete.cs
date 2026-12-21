@@ -47,7 +47,8 @@ public static class Interprete
 
     /// <summary>
     /// Corre los SQL de <c>inicio</c> y del primer tramo antes de abrir la app. Devuelve false si la corrida es «Sólo
-    /// repetibles» y había alguno: el caso termina bien ahí, sin correrlos (queda en <see cref="EjecucionDeCaso.FrenoAntesDeGrabar"/>).
+    /// repetibles» y había alguno que graba: el caso termina bien ahí, sin correr ese ni los que siguen (queda en
+    /// <see cref="EjecucionDeCaso.FrenoAntesDeGrabar"/>); los <c>idempotente</c> de antes sí corren.
     /// </summary>
     /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9e «SQL del incidente en los tramos».</remarks>
     public static async Task<bool> SqlAlEmpezarAsync(EjecucionDeCaso ejecucion, CancellationToken cancelacion)
@@ -472,13 +473,14 @@ public static class Interprete
 
     /// <summary>
     /// Los SQL que el caso nombra para el tramo que empieza: cada uno es un paso propio del registro. Con «Sólo
-    /// repetibles» frena antes del primero, porque un SQL modifica la base igual que un alta.
+    /// repetibles» frena antes del primero que graba, porque un SQL modifica la base igual que un alta; los marcados
+    /// <c>idempotente</c> corren igual.
     /// </summary>
     private static async Task SqlDelTramoAsync(IReadOnlyList<SqlDeTramo> entradas, Ambito ambito, EjecucionDeCaso e, CancellationToken cancelacion)
     {
         foreach (var sql in entradas)
         {
-            if (e.FrenarAntesDeGrabar)
+            if (e.FrenarAntesDeGrabar && sql.Graba)
             {
                 throw new FrenoAntesDeGrabar($"corre {sql.Archivo}");
             }

@@ -646,7 +646,7 @@ y el caso termina en lo que llegue primero.
   de la cabecera está antes, aunque al borrar la cabecera ya existe.
 - `PuedeGrabar`: con marcas en el camino lo dicen ellas y **se ignoran** `repetible` y `tramosQueNoGraban`; sin marcas,
   lo de antes (no `repetible`, o un tramo fuera de `tramosQueNoGraban`).
-- `CorreConSoloRepetibles`: con marcas o con `sql` (§ 9e), el caso corre siempre (frena en la primera); si no, sólo si es `repetible`.
+- `CorreConSoloRepetibles`: con marcas o con un `sql` que no es `idempotente` (§ 9e), el caso corre siempre (frena en la primera); si no, sólo si es `repetible`.
   Lo usan `Planear` y la lista de casos de la carpeta, así coinciden.
 - `Plan.Armar(..., soloRepetibles: true)` deja `Graba` en falso para todos: ninguno pide confirmación.
 
@@ -769,7 +769,7 @@ uno atado a un tramo, y PruebasUI los corre cuando la corrida llega a ese tramo.
 
 ```json
 "sql": [
-  { "tramo": "inicio", "archivo": "permiso-suadmin-imputacion-fletes-a-cobrar-por-producto.sql" },
+  { "tramo": "inicio", "archivo": "permiso-suadmin-imputacion-fletes-a-cobrar-por-producto.sql", "idempotente": true },
   { "tramo": "Confirmar la factura", "archivo": "verificar-pendientes.sql", "contiene": ["PENDIENTE"] }
 ]
 ```
@@ -778,6 +778,8 @@ uno atado a un tramo, y PruebasUI los corre cuando la corrida llega a ese tramo.
   **antes de los pasos de ese tramo**: justo después de pasar la marca anterior en `Camino.TramosEnOrden`, o al empezar si
   es el primero.
 - `archivo`: nombre del `.sql` o ruta relativa. `contiene` / `noContiene` como en el paso `sql`.
+- `idempotente` (opcional, `SqlDeTramo.Idempotente`): `true` si correrlo de nuevo deja la base igual y no toca lo que la
+  prueba controla, como el permiso de SUADMIN para un punto de menú nuevo. No cuenta como que graba (ver abajo).
 - Varias entradas del mismo tramo corren en el orden de la lista; al empezar, las de `inicio` van primero.
 
 **Dónde se busca** (`Lenguaje/ArchivoSql.Resolver`), en este orden: la carpeta del caso, sus carpetas de arriba hasta
@@ -811,14 +813,20 @@ el estado git de `.planes` en cada resultado.
 - Corren **cada vez** que se llega al tramo: no se recuerda qué corrió. Los scripts tienen que poder correrse más de una
   vez (`IF NOT EXISTS`, `MERGE`).
 
-**Cuenta como que graba.** Un SQL de preparación modifica la base igual que un alta:
-- `ZonaQueGraba.PuedeGrabar(..., sql)` da true si la corrida alcanza alguno (`SqlDeTramo.Alcanzadas`: los de `inicio` y
-  los de los tramos hasta el `hasta`, inclusive), aunque el caso sea `repetible` o el camino no tenga marcas.
-- `Plan.Paso.Sql` trae los que van a correr; la confirmación de la pantalla los lista uno por uno con su tramo, para que
-  un borrado nombrado por error se vea antes de correr nada.
-- Con «Sólo repetibles» el caso corre siempre (`CorreConSoloRepetibles(..., sql)`) y frena antes del primer SQL con
-  «Frenó antes de grabar: corre <archivo>». Si el primero es de `inicio`, termina bien sin correr nada ni abrir la app.
-- `Efectos.De` lo deja correr solo: el SQL toca datos que el camino no declara.
+**Cuenta como que graba.** Un SQL de preparación modifica la base igual que un alta, salvo los marcados `idempotente`
+(`SqlDeTramo.Graba` es `!Idempotente`):
+- `ZonaQueGraba.PuedeGrabar(..., sql)` da true si la corrida alcanza alguno que graba (`SqlDeTramo.Alcanzadas`: los de
+  `inicio` y los de los tramos hasta el `hasta`, inclusive), aunque el caso sea `repetible` o el camino no tenga marcas.
+  Los `idempotente` no cuentan: un caso `repetible` con sólo esos no pide confirmación.
+- `Plan.Paso.Sql` trae los que van a correr, idempotentes incluidos; la confirmación de la pantalla los lista uno por uno
+  con su tramo, para que un borrado nombrado por error se vea antes de correr nada.
+- Con «Sólo repetibles» el caso corre siempre que tenga un SQL que graba (`CorreConSoloRepetibles(..., sql)`) y frena
+  antes de ese con «Frenó antes de grabar: corre <archivo>»; los `idempotente` de antes corren. Si el que graba es de
+  `inicio`, termina bien sin abrir la app. Con sólo idempotentes, el caso corre o no por lo de siempre (`repetible` o
+  marcas) y los idempotentes corren con él.
+- `Efectos.De` lo deja correr solo, idempotente o no: el SQL toca datos que el camino no declara.
+- **No marcar `idempotente`** un SQL que da de alta, borra o consume datos aunque tenga `IF NOT EXISTS`: la marca saca
+  el SQL de la confirmación de grabar y lo corre con «Sólo repetibles». Es para permisos y configuración.
 
 **No hace:**
 - No lee el `(plan).md` ni corre SQL que el caso no nombra: en la carpeta del incidente conviven preparación,
@@ -828,7 +836,8 @@ el estado git de `.planes` en cada resultado.
 - Un permiso cambiado a mitad del camino no se ve en una sesión de la app ya abierta: los permisos van en `inicio`.
 
 La skill `caso-prueba` propone los `sql` cuando la carpeta del item tiene SQL de preparación, y no los agrega sin
-confirmar.
+confirmar. La excepción es el permiso de SUADMIN para un punto de menú nuevo del item: lo agrega siempre, en `inicio`,
+primero y con `"idempotente": true`.
 
 **Tests:** `IncidenteDelCasoTest` y `SqlDelIncidenteTest` (resolvedor, lectura, `AntesDe`, `Alcanzadas`, validación,
 `ZonaQueGraba` y el plan). La ejecución en el intérprete no tiene test propio: necesita `sqlcmd` y la base.

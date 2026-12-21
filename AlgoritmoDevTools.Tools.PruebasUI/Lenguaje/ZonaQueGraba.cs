@@ -72,10 +72,10 @@ public static class ZonaQueGraba
     /// marcado <c>repetible</c>.
     /// </summary>
     /// <param name="porTramos">Corrido desde la lista de tramos (el hasta lo pidió la pantalla, no el archivo).</param>
-    /// <param name="sql">Los <c>"sql"</c> del caso: si la corrida alcanza alguno, graba (un SQL modifica la base igual que un alta).</param>
+    /// <param name="sql">Los <c>"sql"</c> del caso: si la corrida alcanza alguno que no es <c>idempotente</c>, graba (un SQL modifica la base igual que un alta).</param>
     public static bool PuedeGrabar(Camino? camino, CatalogoDeCaminos catalogo, string? hasta, bool repetible, bool porTramos, IReadOnlyList<SqlDeTramo>? sql = null)
     {
-        if (sql is { Count: > 0 } && SqlDeTramo.Alcanzadas(sql, camino, hasta).Count > 0)
+        if (sql is { Count: > 0 } && SqlDeTramo.Alcanzadas(sql, camino, hasta).Any(s => s.Graba))
         {
             return true;
         }
@@ -89,9 +89,10 @@ public static class ZonaQueGraba
     }
 
     /// <summary>
-    /// Si el caso corre con «Sólo repetibles»: con marcas en su camino o con <c>"sql"</c> siempre (frena en la primera
-    /// marca o antes del primer SQL), si no, sólo si está marcado <c>repetible</c>.
+    /// Si el caso corre con «Sólo repetibles»: con marcas en su camino o con un <c>"sql"</c> que graba siempre (frena en
+    /// la primera marca o antes de ese SQL), si no, sólo si está marcado <c>repetible</c>. Los <c>idempotente</c> no
+    /// deciden: corren igual.
     /// </summary>
     public static bool CorreConSoloRepetibles(Camino? camino, CatalogoDeCaminos catalogo, bool repetible, IReadOnlyList<SqlDeTramo>? sql = null) =>
-        repetible || sql is { Count: > 0 } || (camino is not null && TieneMarcas(camino, catalogo));
+        repetible || (sql is not null && sql.Any(s => s.Graba)) || (camino is not null && TieneMarcas(camino, catalogo));
 }

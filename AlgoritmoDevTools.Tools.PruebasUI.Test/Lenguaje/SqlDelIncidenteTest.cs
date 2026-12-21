@@ -261,6 +261,26 @@ public sealed class SqlDelIncidenteTest : IDisposable
     }
 
     [Fact]
+    public void UnSqlIdempotenteNoCuentaComoQueGrabaNiDecideSoloRepetibles()
+    {
+        var catalogo = Catalogo();
+        var camino = catalogo.Caminos["Factura"];
+        var idempotente = Caso("""[ { "tramo": "inicio", "archivo": "permiso.sql", "idempotente": true } ]""");
+        var mezclado = Caso("""[ { "tramo": "inicio", "archivo": "permiso.sql", "idempotente": true }, { "tramo": "confirmar", "archivo": "b.sql" } ]""");
+
+        Assert.True(idempotente.Sql[0].Idempotente);
+        Assert.False(idempotente.Sql[0].Graba);
+        Assert.False(mezclado.Sql[1].Idempotente);
+        Assert.False(ZonaQueGraba.PuedeGrabar(camino, catalogo, null, repetible: true, porTramos: false, sql: idempotente.Sql));
+        Assert.False(ZonaQueGraba.PuedeGrabar(camino, catalogo, "item", repetible: true, porTramos: false, sql: mezclado.Sql));
+        Assert.True(ZonaQueGraba.PuedeGrabar(camino, catalogo, "confirmar", repetible: true, porTramos: false, sql: mezclado.Sql));
+        // Sólo idempotentes: con «Sólo repetibles» corre si el caso es repetible, igual que sin "sql".
+        Assert.False(ZonaQueGraba.CorreConSoloRepetibles(camino, catalogo, repetible: false, idempotente.Sql));
+        Assert.True(ZonaQueGraba.CorreConSoloRepetibles(camino, catalogo, repetible: true, idempotente.Sql));
+        Assert.True(ZonaQueGraba.CorreConSoloRepetibles(camino, catalogo, repetible: false, mezclado.Sql));
+    }
+
+    [Fact]
     public void ElPlanListaLosSqlQueVanACorrerYConSoloRepetiblesNinguno()
     {
         var catalogo = Catalogo();
@@ -277,6 +297,22 @@ public sealed class SqlDelIncidenteTest : IDisposable
         Assert.True(plan.Pasos[0].Efectos.EsExclusivo);
         Assert.False(soloRepetibles.Pasos[0].Graba);
         Assert.Empty(soloRepetibles.Pasos[0].Sql);
+    }
+
+    [Fact]
+    public void UnCasoRepetibleConSoloSqlIdempotentesNoGrabaEnElPlan()
+    {
+        var catalogo = Catalogo();
+        _repo.Escribir(@"Casos\_items\USER1\permiso.sql", "");
+        var archivo = _repo.Escribir(@"Casos\_items\USER1\factura.json",
+            """{ "camino": "Factura", "repetible": true, "sql": [ { "tramo": "inicio", "archivo": "permiso.sql", "idempotente": true } ] }""");
+
+        var plan = Plan.Armar([archivo], catalogo, carpetaDePlanes: Planes);
+
+        Assert.Null(plan.Pasos[0].Problema);
+        Assert.False(plan.Pasos[0].Graba);
+        // Igual corre solo: el SQL cambia datos que el camino no declara.
+        Assert.True(plan.Pasos[0].Efectos.EsExclusivo);
     }
 
     public void Dispose() => _repo.Dispose();

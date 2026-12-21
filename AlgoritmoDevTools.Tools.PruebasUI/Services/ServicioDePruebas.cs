@@ -918,7 +918,7 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
                 }
                 else if (!await Interprete.SqlAlEmpezarAsync(ejecucion, cancelacion))
                 {
-                    // «Sólo repetibles» con SQL en el primer tramo: termina bien sin correrlos ni abrir la app.
+                    // «Sólo repetibles» con un SQL que graba en el primer tramo: termina bien sin correrlo ni abrir la app.
                     Terminar(paso, enCurso, ejecucion, "OK", null, $"Frenó antes de grabar: {ejecucion.FrenoAntesDeGrabar}", pestania.Consola.Select(l => l.Texto), corrida, catalogo, inicio);
                     break;
                 }

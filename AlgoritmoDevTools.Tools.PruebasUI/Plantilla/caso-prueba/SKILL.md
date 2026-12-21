@@ -70,10 +70,13 @@ esquemas los completa DevTools.
      sin que el usuario confirme.** Cada entrada es `{ "tramo": "inicio", "archivo": "<nombre>.sql" }`: `inicio` corre
      antes de abrir la app y una marca `hasta` del camino, antes de los pasos de ese tramo. Corren cada vez que se llega
      al tramo, así que tienen que poder correrse más de una vez. Nunca los `*.Autorizacion.*.deploy.sql` (los cubre
-     «Update database» de Seguridad) ni los de diagnóstico o borrado. Un caso con `sql` cuenta como que graba.
+     «Update database» de Seguridad) ni los de diagnóstico o borrado. Un caso con `sql` cuenta como que graba, salvo
+     que todos los que alcanza estén marcados `"idempotente": true`. Esa marca es sólo para los que dejan la base igual
+     al correrlos de nuevo y no tocan lo que la prueba controla (permisos, configuración); nunca para un alta, un
+     borrado o algo que consume pendientes, aunque tenga `IF NOT EXISTS`.
    - **el permiso de SUADMIN, siempre y sin preguntar**, cuando la pantalla es un punto de menú nuevo del item o
-     SUADMIN no la tiene asignada en la base local: `{ "tramo": "inicio", "archivo": "permiso-suadmin-<funcionalidad>.sql" }`
-     como primera entrada de `sql`. Es la única excepción a «no los agregues sin que el usuario confirme». Cómo armarlo,
+     SUADMIN no la tiene asignada en la base local:
+     `{ "tramo": "inicio", "archivo": "permiso-suadmin-<funcionalidad>.sql", "idempotente": true }` como primera entrada de `sql`. Es la única excepción a «no los agregues sin que el usuario confirme». Cómo armarlo,
      en «Permiso de SUADMIN para un punto de menú nuevo».
    La `descripcion` es **Markdown** dentro del string del JSON (los saltos de línea van como `\n`):
    - **primer párrafo**: una sola oración de hasta 160 caracteres con qué prueba y si graba. DevTools la muestra al lado
@@ -124,13 +127,12 @@ caso falla al navegar al menú. Por eso todo caso de una pantalla nueva del item
    todas las fases y el caso lo encuentra subiendo desde la suya. Si ya existe ahí, reusalo. Si existe en la carpeta del
    item en `.planes`, copialo. Si no, escribilo con esta plantilla, cambiando sólo `@Funcionalidad`; una pantalla con
    más de una funcionalidad lleva un archivo por cada una.
-4. **Agregalo al `sql` de cada caso de esa pantalla**, en `inicio` y primero. Es idempotente (no duplica y dice «Ya
-   estaba» o «Asignada»), así que corre en cada corrida sin daño.
+4. **Agregalo al `sql` de cada caso de esa pantalla**, en `inicio`, primero y con `"idempotente": true`. No duplica y
+   dice «Ya estaba» o «Asignada», así que corre en cada corrida sin daño. Por la marca no cuenta como que graba: el caso
+   corre con «Sólo repetibles» igual que sin el script (el permiso corre y después frena en la primera marca `graba`).
 5. **La primera vez que asigna hace falta una sesión nueva**: el menú se arma al iniciar sesión y DevTools reusa la
    sesión guardada. Después de la primera corrida que da «Asignada», descartá la sesión guardada (o usá «Dar permisos»
    en DevTools, que asigna y la descarta) y volvé a correr.
-6. Recordá que hoy un caso con `sql` cuenta como que graba: con «Sólo repetibles» tildado frena antes del primer SQL y
-   termina OK sin correr nada. Para correrlo, destildá «Sólo repetibles».
 
 ```sql
 -- Base local: asigna la funcionalidad @Funcionalidad a los roles del usuario SUADMIN, para que vea su punto de menú.
