@@ -191,6 +191,7 @@ public partial class PruebasUIPagina : IAsyncDisposable
         {
             _solapa = "vivo";
         }
+        _habiaTanda = Servicio.Ocupado;
         PrepararCarpeta();
         CargarCasos();
         _ = RevisarEstado();
@@ -204,7 +205,7 @@ public partial class PruebasUIPagina : IAsyncDisposable
             var preparacion = Servicio.PrepararCarpeta();
             if (preparacion.Creados.Count > 0)
             {
-                Barra.Informar($"Se creó lo que faltaba de {Servicio.CarpetaDelRepo} y la skill /caso-prueba ({preparacion.Creados.Count} carpetas y archivos).", "estado-exito");
+                Barra.Informar($"Se creó lo que faltaba de {Servicio.CarpetaDelRepo} y las skills /caso-prueba y /ejecutar-prueba ({preparacion.Creados.Count} carpetas y archivos).", "estado-exito");
             }
         }
         catch (Exception ex)
@@ -216,7 +217,7 @@ public partial class PruebasUIPagina : IAsyncDisposable
     private void ActualizarSkill()
     {
         PreparadorDelRepoDePruebas.ActualizarSkill(AlgoritmoDevTools.Core.Infrastructure.RutasDeTrabajo.CarpetaDeRepositorios);
-        Barra.Informar("Skill /caso-prueba actualizada.", "estado-exito");
+        Barra.Informar("Skills /caso-prueba y /ejecutar-prueba actualizadas.", "estado-exito");
         _ = RevisarInstalacion();
     }
 
@@ -243,7 +244,26 @@ public partial class PruebasUIPagina : IAsyncDisposable
         await Servicio.MostrarPanelAsync(true, ancho);
     }
 
-    private void AlCambio() => _ = InvokeAsync(StateHasChanged);
+    // Si había tanda en el último aviso: al terminar una, se releen los resultados aunque no la haya lanzado esta pantalla.
+    private bool _habiaTanda;
+
+    /// <summary>
+    /// Redibuja con cada cambio del servicio y, cuando termina una tanda, relee los casos y sus últimos resultados. La
+    /// tanda puede venir del MCP (Claude Code con /ejecutar-prueba) y no de un botón de acá: sin esto, lo que corrió por
+    /// MCP figuraba «nunca corrió» hasta reabrir la pantalla.
+    /// </summary>
+    /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9g «Servidor MCP y arreglo automático».</remarks>
+    private void AlCambio() => _ = InvokeAsync(() =>
+    {
+        var hayTanda = Servicio.Ocupado;
+        if (_habiaTanda && !hayTanda)
+        {
+            CargarCasos();
+            CargarTramos();
+        }
+        _habiaTanda = hayTanda;
+        StateHasChanged();
+    });
 
     private void AlAviso(string texto, string clase) => _ = InvokeAsync(() => Barra.Informar(texto, clase));
 

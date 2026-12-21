@@ -26,7 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Lo que se crea en <repos>\.pruebas-ui si falta, y la skill /caso-prueba que se instala en <repos>\.claude\skills. -->
+    <!-- Lo que se crea en <repos>\.pruebas-ui si falta, y las skills /caso-prueba y /ejecutar-prueba que se instalan en <repos>\.claude\skills. -->
     <EmbeddedResource Include="Plantilla\pruebas.json" LogicalName="PruebasUI.Plantilla.pruebas.json" />
     <EmbeddedResource Include="Plantilla\README.md" LogicalName="PruebasUI.Plantilla.README.md" />
     <EmbeddedResource Include="Plantilla\Defectos\README.md" LogicalName="PruebasUI.Plantilla.Defectos.README.md" />
@@ -35,6 +35,7 @@
     <EmbeddedResource Include="Plantilla\esquemas\selector.schema.json" LogicalName="PruebasUI.Plantilla.esquemas.selector.schema.json" />
     <EmbeddedResource Include="Plantilla\.vscode\settings.json" LogicalName="PruebasUI.Plantilla.vscode.settings.json" />
     <EmbeddedResource Include="Plantilla\caso-prueba\SKILL.md" LogicalName="PruebasUI.Plantilla.caso-prueba.SKILL.md" />
+    <EmbeddedResource Include="Plantilla\ejecutar-prueba\SKILL.md" LogicalName="PruebasUI.Plantilla.ejecutar-prueba.SKILL.md" />
   </ItemGroup>
 
   <ItemGroup>

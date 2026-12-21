@@ -41,4 +41,12 @@ public interface IDialogosDelSistema
 
     /// <summary>Abre una carpeta en el explorador de Windows.</summary>
     void AbrirCarpeta(string ruta);
+
+    /// <summary>
+    /// Trae la ventana al frente y pregunta Sí / No con un diálogo de Windows. Lo usa el MCP de Pruebas de pantalla para
+    /// confirmar lo que graba: el pedido llega de Claude Code y la pantalla de Pruebas puede no estar abierta.
+    /// </summary>
+    /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9g «Servidor MCP y arreglo automático».</remarks>
+    /// <returns>True si se eligió Sí.</returns>
+    Task<bool> Confirmar(string titulo, string mensaje);
 }

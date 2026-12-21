@@ -107,6 +107,20 @@ public sealed class DialogosDelSistema : IDialogosDelSistema
         return resultado.Task;
     }
 
+    /// <inheritdoc />
+    public Task<bool> Confirmar(string titulo, string mensaje) =>
+        Diferir(() =>
+        {
+            if (_ventana.WindowState == FormWindowState.Minimized)
+            {
+                _ventana.WindowState = FormWindowState.Normal;
+            }
+            _ventana.Show();
+            _ventana.Activate();
+            // No por defecto: un Enter suelto no tiene que confirmar algo que escribe en la base.
+            return MessageBox.Show(_ventana, mensaje, titulo, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        });
+
     public void AbrirCarpeta(string ruta)
     {
         if (string.IsNullOrWhiteSpace(ruta) || !Directory.Exists(ruta)) return;

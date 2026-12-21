@@ -279,7 +279,7 @@ que el proyecto de pruebas hace.
 
 ## 10. Instalar desde DevTools
 
-La forma normal es **Configuraciones → Integración con Visual Studio → Extensiones**.
+La forma normal es **Configuraciones → Integración → Visual Studio**.
 
 La pantalla está armada para que haya **más de una extensión**, aunque hoy haya una sola. Cada una
 es una ficha (`.extension` en `app.css`) con la misma información que muestra el administrador de

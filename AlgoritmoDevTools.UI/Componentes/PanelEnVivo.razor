@@ -26,7 +26,7 @@
                     disabled="@(Servicio.Pestanias.Count == 0 && !Servicio.ConControl)"
                     title="@(Servicio.ConControl ? "Devuelve el control: la tanda sigue desde el paso donde quedó." : "Usás vos el browser de pruebas desde el panel, con el mouse y el teclado. La tanda queda en pausa antes del paso siguiente hasta que sueltes el control.")"
                     @onclick="AlternarControl">@((MarkupString)IconosSvg.Control)</button>
-            @if (Servicio.Actividad is Actividad.Corriendo or Actividad.Arrancando)
+            @if (Servicio.Actividad is Actividad.PreparandoElEntorno or Actividad.Corriendo or Actividad.Arrancando)
             {
                 <button type="button" class="btn btn-icono" aria-label="Detener la tanda"
                         title="Detiene la tanda. Un caso que estaba grabando puede quedar grabado sin el control posterior." @onclick="Detener">@((MarkupString)IconosSvg.Frenar)</button>

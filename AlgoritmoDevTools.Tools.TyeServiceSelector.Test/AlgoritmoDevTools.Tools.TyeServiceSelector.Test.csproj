@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AlgoritmoDevTools.Tools.TyeServiceSelector\AlgoritmoDevTools.Tools.TyeServiceSelector.csproj" />
+    <!-- BackConTye vive en UI porque une el entorno de tye con Pruebas de pantalla. -->
+    <ProjectReference Include="..\AlgoritmoDevTools.UI\AlgoritmoDevTools.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

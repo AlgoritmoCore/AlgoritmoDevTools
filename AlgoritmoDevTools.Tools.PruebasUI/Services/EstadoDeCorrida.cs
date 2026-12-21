@@ -4,6 +4,9 @@
 public enum Actividad
 {
     Libre,
+
+    /// <summary>La tanda levanta el back o el front que no corren, antes de abrir el browser (<see cref="PreparadorDelEntorno"/>).</summary>
+    PreparandoElEntorno,
     Arrancando,
     Corriendo,
     EsperandoLogin,

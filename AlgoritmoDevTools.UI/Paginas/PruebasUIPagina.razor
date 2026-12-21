@@ -118,9 +118,9 @@
                             {
                                 <span class="girando" aria-hidden="true"></span>
                             }Volver a revisar</button>
-                    @if (_chequeos.Any(c => c.Nombre == "Skill /caso-prueba" && c.Ok == false))
+                    @if (_chequeos.Any(c => c.Nombre.StartsWith("Skill /") && c.Ok == false))
                     {
-                        <button type="button" class="btn btn-secundario btn-chico" title="Reemplaza la skill de la carpeta de repos por la que trae este DevTools." @onclick="ActualizarSkill">Actualizar la skill</button>
+                        <button type="button" class="btn btn-secundario btn-chico" title="Reemplaza las skills /caso-prueba y /ejecutar-prueba de la carpeta de repos por las que trae este DevTools." @onclick="ActualizarSkill">Actualizar las skills</button>
                     }
                 </div>
                 @if (_chequeos.Count == 0)

@@ -6,7 +6,9 @@ using AlgoritmoDevTools.Tools.DiskCleaner.Services.Detectores;
 using AlgoritmoDevTools.Tools.MarkdownConverter.Services;
 using AlgoritmoDevTools.Tools.ModelDriftChecker.Services;
 using AlgoritmoDevTools.Tools.TyeServiceSelector.Services;
+using AlgoritmoDevTools.Tools.TyeServiceSelector.Services.Entorno;
 using AlgoritmoDevTools.Tools.PruebasUI.Services;
+using AlgoritmoDevTools.Tools.PruebasUI.Services.Mcp;
 using AlgoritmoDevTools.UI;
 using AlgoritmoDevTools.UI.Servicios;
 using Microsoft.AspNetCore.Components.WebView.WindowsForms;
@@ -29,6 +31,9 @@ public sealed class MainFormBlazor : Form
 {
     private readonly ArchivosArrastrados _arrastre = new();
     private readonly ZonaDeArrastre _zonaDeArrastre;
+
+    // El servidor del pipe del MCP de Pruebas de pantalla: vive lo que vive la ventana.
+    private readonly Mcp.ServidorMcpDePruebas _servidorMcp;
 
     public MainFormBlazor()
     {
@@ -101,6 +106,16 @@ public sealed class MainFormBlazor : Form
             }
         };
 
+        // Lo que pide Claude Code por el MCP (DevTools.exe --mcp) lo atiende esta ventana, con el mismo servicio de
+        // pruebas que la pantalla. Referencia:
+        // AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9g «Servidor MCP y arreglo automático».
+        var dialogos = vista.Services.GetRequiredService<IDialogosDelSistema>();
+        // Desatendido salvo que se pida preguntar (Configuraciones › Claude Code): se lee en cada pedido, sin reiniciar.
+        _servidorMcp = new Mcp.ServidorMcpDePruebas(new AtencionDelMcp(pruebas, (titulo, mensaje) =>
+            AlgoritmoDevTools.Core.Infrastructure.ConfiguracionDevTools.Compartida.McpPreguntarAntesDeGrabar == true
+                ? dialogos.Confirmar(titulo, mensaje)
+                : Task.FromResult(true)));
+
         Controls.Add(vista);
 
         // La franja va por encima del navegador, apoyada sobre la barra de estado. Superpuesta y no
@@ -155,7 +170,11 @@ public sealed class MainFormBlazor : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _temas.TemaCambiado -= AlCambiarElTema;
+        if (disposing)
+        {
+            _temas.TemaCambiado -= AlCambiarElTema;
+            _servidorMcp.Dispose();
+        }
         base.Dispose(disposing);
     }
 
@@ -243,6 +262,8 @@ public sealed class MainFormBlazor : Form
         // abierto, aunque se cambie de herramienta. Referencia:
         // AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md.
         servicios.AddSingleton(new RepositorioDePruebas(new ToolStorage("PruebasUI")));
+        // El back que la tanda levanta si no corre (tye). ServicioDePruebas lo recibe por constructor.
+        servicios.AddSingleton<IBackDeLaApp>(new BackConTye(new ProveedorTye()));
         servicios.AddSingleton<ServicioDePruebas>();
     }
 }

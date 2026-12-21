@@ -11,7 +11,7 @@ Plan y decisiones: `.planes/DevTools/PruebasUI/PruebasUI - Pruebas de pantalla d
 
 - **Correr** casos por caso, carpeta, item o `todos`, en serie o en paralelo (pestañas), con *Lento* (pausa y resaltado),
   *Aislado* (contexto limpio por caso) y *Sólo repetibles* (cada caso frena antes de la primera marca `graba`, § 9c).
-  Lo que graba pide confirmación.
+  Lo que graba pide confirmación desde la pantalla; desde el MCP corre sin preguntar, salvo que se pida (§ 9g).
 - **Ver en vivo**: un panel con los cuadros del browser (CDP `Page.startScreencast`) que se **incrusta** al costado de la
   pantalla, se **separa** a una ventana propia o se **oculta**. Oculto o con DevTools minimizado, la prueba sigue igual:
   el browser no tiene ventana que Windows pueda frenar.
@@ -513,7 +513,7 @@ ventana, los 8 casos de `Base\` migrados y su comparación con `_pruebas-ui`, el
 | Snapshot del DOM navegable en el registro | Fuera de alcance; el registro tiene capturas |
 | Descargas en paralelo | `Browser.setDownloadBehavior` es por contexto: dos casos en paralelo del mismo contexto comparten carpeta |
 | El buscar de cuentas no filtra habilitadas | `Directorio.Cuenta` no tiene una columna de estado conocida |
-| Servidor MCP | Otra spec; la skill `caso-prueba` lo usará |
+| Servidor MCP | Hecho en § 9g (sin compilar ni probar al 04/12) |
 | Switch en la pantalla para el puerto de depuración | Por ahora alcanza con `navegador.puertoDeDepuracion` en `pruebas.json` (§ 3). La idea es que el switch valga solo para la sesión de DevTools, que arranque apagado, que pise el json sin guardarse, que muestre un cartel con el puerto mientras está prendido y que se aplique en la próxima tanda. Así nadie se olvida el `true` prendido ni lo commitea |
 
 ## 9 · Al cambiar algo
@@ -922,8 +922,174 @@ subcarpetas y no cambió (verificado al implementarlo):
 Esta sección debe actualizarse si cambia la convención de carpetas, el orden de búsqueda de `.sql` o el comportamiento
 de la grilla.
 
+## 9g · Servidor MCP y arreglo automático
+
+Claude Code corre, lee y arregla pruebas de pantalla sin que nadie toque la pantalla: DevTools expone sus pruebas como
+servidor MCP y la skill `/ejecutar-prueba` hace el ciclo correr → leer la falla → clasificar → arreglar → volver a
+correr. Spec: `.planes/DevTools/McpPruebas/McpPruebas - Servidor MCP y arreglo automático de pruebas (plan).md`.
+
+**Estado: implementado sin compilar ni probar** (rama `agregar-pruebas-de-pantalla`, 04/12). Lo primero a verificar es
+la Fase 0 de la spec: que un WinExe lanzado por Claude Code lea y escriba stdio (ver «Riesgos»).
+
+### Proceso `--mcp` y pipe
+
+```text
+Claude Code ──stdio (MCP)──► DevTools.exe --mcp ──named pipe (JSON por línea)──► DevTools abierto (MainFormBlazor)
+                                                                                    └─ ServicioDePruebas, FrontDeLaApp, tye
+```
+
+- **Verbo:** `Program.VerboMcp` (`--mcp`, de `RegistroEnClaudeCode.Verbo`). Es la **primera línea** de `Program.Main`:
+  no limpia el actualizador, no toca el menú contextual ni abre el widget ni ventana. Lo atiende
+  `Shell/Mcp/ServidorMcpPorStdio.cs` con el SDK `ModelContextProtocol` 2.4.1 sobre `Host.CreateEmptyApplicationBuilder`.
+  **No usar `Host.CreateApplicationBuilder`:** agrega logging de consola, que escribe en stdout y rompe el protocolo.
+- **Herramientas del lado MCP:** `HerramientasDeDevTools` (mismo archivo). Cada una sólo arma los argumentos y los pasa
+  por el pipe con `ClienteDelPipe.PedirAsync`; un error vuelve como `McpException` con el código adelante
+  (`ocupado: Corriendo f2-4…`). La lógica no está acá.
+- **Pipe:** `AlgoritmoDevTools.Mcp.<8 hex>` = SHA-256 de `AppContext.BaseDirectory` en minúsculas y sin barra final
+  (`CanalDelMcp.NombreDelPipe`). El `--mcp` del instalado habla con el instalado y el de Debug con el de Debug.
+  - Servidor: `Shell/Mcp/ServidorMcpDePruebas.cs`, arranca con `MainFormBlazor` y se corta en su `Dispose`.
+    `NamedPipeServerStreamAcl.Create` con acceso **sólo para el SID del usuario actual**, una instancia. Si el pipe ya
+    existe (otro DevTools con la misma carpeta), no atiende.
+  - Cliente: `Shell/Mcp/ClienteDelPipe.cs`, `PipeOptions.CurrentUserOnly`. Conecta **recién en el primer pedido**: los
+    chequeos de salud de `claude mcp get` lanzan `--mcp` y no tienen que abrir DevTools. Los pedidos van de a uno
+    (semáforo); si el pipe se corta, reconecta una vez.
+  - **DevTools cerrado:** si `\\.\pipe\<nombre>` no existe, lo abre con `ShellExecute` (sin heredar stdio, para no
+    ensuciar el canal MCP) y reintenta cada 500 ms durante 60 s; si no, `devtools_no_responde`. Si el pipe existe pero
+    está ocupado por otra sesión de Claude, **espera** y no abre otro DevTools.
+    **Una sesión de Claude a la vez:** la que conectó primero conserva el pipe mientras esté abierta, y las demás
+    terminan en `devtools_no_responde` a los 60 s (visto el 04/12). Para usarlo desde otra, cerrar la que lo tiene.
+    Atender varias a la vez se descartó por ahora (04/12).
+- **Protocolo:** `PedidoDelMcp(Id, Herramienta, Argumentos)` → `RespuestaDelMcp(Id, Ok, Resultado, Error, Detalle)`,
+  una línea JSON cada uno (`CanalDelMcp.Serializar` / `Leer`, camelCase, sin nulos).
+- **La lógica de las herramientas** vive en `Services/Mcp/AtencionDelMcp.cs` (PruebasUI) para probarla sin pipe.
+  `AtenderAsync` nunca tira: todo error sale como respuesta con código.
+
+### Herramientas
+
+| Herramienta | Argumentos | Devuelve |
+|---|---|---|
+| `ping` | — | Ruta del ejecutable y nombre del pipe: para ver con qué DevTools se habla |
+| `listar_casos` | `filtro?` (contra la ruta relativa) | `pedido`, `carpeta`, `archivo`, `camino`, `graba`, `tramos` (marcas `hasta`) y último resultado |
+| `validar` | `pedido?` (sin él, todo el repo) | `{ casos, valido, errores[{ archivo, mensaje }] }`: errores del catálogo y el `Problema` de `Plan.Armar` |
+| `correr` | `pedido`, `desde?`, `hasta?`, `lento?`, `aislado?` | `{ corrida }` **enseguida**, o `ocupado`, `no_encontrado`, `no_valida`, `rechazado` |
+| `estado` | `corrida?`, `esperar_seg?` (0 a 60) | Actividad, caso y paso en curso, resultados; con `esperar_seg` vuelve antes si la tanda termina |
+| `detener` | — | `ServicioDePruebas.Detener()` |
+| `leer_falla` | `corrida`, `caso` | El último paso `falla` de `registro.json` (paso, tipo, selector, motivo, intentos, últimas 80 líneas de consola y red, capturas **que existen** con ruta absoluta), `errores.txt`, `notificaciones.txt`, `DesdeElUltimoOk`, defectos que coinciden y las rutas del caso y del camino |
+| `estado_del_entorno` | — | Back (`IBackDeLaApp.EstadoAsync`: responde, listos, cuáles no, watch), front, sesión vigente (sólo sin tanda y con la app respondiendo), catálogo de Seguridad y cuántos permisos faltan |
+| `reiniciar_front` | — | Reinicia compilando en segundo plano; `ocupado` con tanda, `front_ajeno` si el front no es de DevTools |
+
+- **`correr` no espera la tanda.** Devuelve el id por el callback `alArmar` de `CorrerAsync`, que se llama **después**
+  de poner `PreparandoElEntorno` (si se llamara antes, un `correr` inmediato podía no ver la tanda ocupada).
+- **El MCP corre desatendido**, también lo que graba en la base o corre SQL que graba: la idea es que Claude Code
+  corra, lea y arregle sin que nadie esté mirando. Sólo con la casilla «Preguntar antes de correr lo que graba en la
+  base» (Configuraciones › Claude Code, `ConfiguracionDevTools.McpPreguntarAntesDeGrabar`, destildada por defecto)
+  DevTools pregunta (`IDialogosDelSistema.Confirmar`: trae la ventana al frente, MessageBox Sí/No con No por defecto),
+  y si no se confirma devuelve `rechazado` y no corre nada. La casilla se lee en cada pedido (`MainFormBlazor`).
+  **No volver a poner la confirmación fija en `AtencionDelMcp`:** un `correr` que espera un Sí deja colgado el ciclo
+  de `/ejecutar-prueba` hasta que alguien vuelve a la máquina. El play de la pantalla sí sigue preguntando siempre.
+- **La pantalla relee los resultados al terminar cualquier tanda**, también las que lanzó el MCP
+  (`PruebasUIPagina.AlCambio`: cuando `Ocupado` pasa a false, `CargarCasos` y `CargarTramos`). Antes sólo releía tras
+  las tandas de sus propios botones, y lo corrido por MCP figuraba «nunca corrió» aunque `RESULTADOS` tuviera los OK
+  (visto el 04/12 con f4-11 a f4-17 de USER198207). **Trampa de diagnóstico:** «nunca corrió» en la pantalla no prueba
+  que no haya filas; mirar `RESULTADOS` por `Caso` antes de buscar el error en el guardado.
+- **Nada devuelve cookies, sesión ni credenciales**, ni el nombre del usuario: `sesion.vigente` y un conteo de permisos.
+- **Códigos estables** (`CodigosDelMcp`): `ocupado`, `rechazado`, `no_valida`, `front_ajeno`, `devtools_no_responde`,
+  `entorno_no_levanta`, `no_encontrado`, `argumentos`, `interno`. La skill decide por el código, no por el texto.
+
+### Preparar el entorno
+
+`PreparadorDelEntorno.PrepararAsync` corre al principio de `ServicioDePruebas.CorrerAsync`, antes del browser, con
+`Actividad.PreparandoElEntorno` (Detener del panel en vivo también la corta). Lo usan el MCP y el play.
+
+| Pieza | Si corre | Si no |
+|---|---|---|
+| Back (`IBackDeLaApp`, implementado por `UI/Servicios/BackConTye.cs`) | El panel de tye responde: no se toca | `LanzadorDeTye.Levantar(sinCompilar: false)` (compila aunque el Selector diga lo contrario; watch según `LanzadorDeTye.ConWatch`) y espera, consultando cada 5 s, que **todos** los servicios estén `ready`. Si tye ya está arrancando (hay proceso pero el panel no contesta) no lanza otro: espera |
+| Front (`FrontParaLaTanda`) | `ChequeoDeInstalacion.AppRespondeAsync`, propio o ajeno: no se toca | `FrontDeLaApp.LevantarAsync` compilando y espera a que responda, cortando si el front pasa a `Fallo` |
+
+- **En orden: back y después front.** Si el back no levanta, el front ni se mira. Los tests se apoyan en eso.
+- Esperas: `EsperaDelBack` 10 min, `EsperaDelFront` 8 min. Son estimaciones: medirlas en la primera prueba real.
+- Si no levanta: `NoCorre("entorno_no_levanta: el back no levantó. <motivo>")` (o el front, con las últimas 20 líneas
+  de `front.log`).
+- `ServicioDePruebas.Back` es opcional (`null` en los tests de la librería: se saltea el back).
+  `FrontParaPreparar` es el gancho de los tests para no tocar el front real.
+
+### Skill `/ejecutar-prueba`
+
+`Plantilla/ejecutar-prueba/SKILL.md`, recurso `PruebasUI.Plantilla.ejecutar-prueba.SKILL.md`, instalada en
+`<repos>\.claude\skills\ejecutar-prueba\` por `PreparadorDelRepoDePruebas` igual que `caso-prueba`
+(`PreparadorDelRepoDePruebas.Skills`): se crea si falta, se marca desactualizada si difiere y **nunca se pisa** sin el
+botón «Actualizar las skills». Ciclo: `estado_del_entorno` + `validar` → `correr` → `estado` con `esperar_seg: 60` →
+`leer_falla` → clasificar (prueba, app, entorno, defecto conocido) → arreglar → volver a correr sólo lo que falló, desde
+el tramo que falló. Tope de 3 intentos por pedido. **No commitea.**
+
+### Registro en Claude Code
+
+`Services/Mcp/RegistroEnClaudeCode.cs`. Estado: `claude mcp get devtools` (por `cmd /c`, para encontrar `claude.cmd`);
+registrado si sale bien **y** apunta a este ejecutable; código 9009 = Claude Code no está en el PATH. Registrar:
+`claude mcp remove devtools --scope user` (falla sin efecto si no estaba) y
+`claude mcp add --scope user devtools -- "<Environment.ProcessPath>" --mcp`.
+
+Vive en **Configuraciones › Integración › Claude Code** (`UI/Paginas/Configuraciones.ClaudeCode.cs`),
+no en Pruebas de pantalla: se registra DevTools entero, no la pantalla. Pregunta a Claude Code al entrar a la sección
+(`claude mcp get` tarda unos segundos) y ofrece «Registrar en Claude Code» cuando Claude Code está y el registro falta o
+apunta a otro ejecutable. «Desinstalar de Claude Code» aparece siempre que exista un `devtools` registrado
+(`EstadoDelRegistro.HayRegistro`), con este ejecutable o con otro: pide confirmación y corre
+`claude mcp remove devtools --scope user` (`RegistroEnClaudeCode.DesinstalarAsync`). Las sesiones de Claude Code ya
+abiertas conservan las herramientas hasta cerrarse; las nuevas ya no las tienen. **Sólo saca el registro `--scope user`:**
+`claude mcp get` también encuentra uno agregado a mano con `--scope project` o `local`, pero desinstalarlo desde acá
+falla y la barra muestra el error de `claude`: ese se saca a mano con su scope.
+
+**Pruebas de pantalla no depende del MCP.** Ni Instalación ni la pantalla lo miran, y sin registrarlo todo se corre
+igual desde la pantalla. **No volver a poner el MCP como fila de `ChequeoDeInstalacion`:** sería un requisito de la
+pantalla que la pantalla no necesita. Lo único que suma esta sección a la pantalla es la skill `/ejecutar-prueba` en la
+lista de skills de Instalación, porque se instala con la carpeta de repos igual que `/caso-prueba`.
+
+### Desvíos de la spec
+
+- **Sin las últimas 20 líneas de tye.** `dev.ps1 run` abre su propia consola (`-NoExit`) y DevTools no captura su
+  salida: el motivo de `entorno_no_levanta` del back manda a esa consola. El del front sí trae `front.log`.
+- **`IBackDeLaApp` tiene más que lo de la spec:** `ConWatch` y `EstadoAsync` (para `estado_del_entorno`), y hereda de
+  `IPiezaDelEntorno`, que comparte con el front.
+- **`estado_del_entorno` no informa el Espejo:** el Espejo no existe todavía.
+- `AlgoritmoDevTools.Tools.TyeServiceSelector.Test` ahora referencia `AlgoritmoDevTools.UI` para probar `BackConTye`.
+
+### Riesgos y trampas
+
+- **WinExe y stdio (Fase 0):** si `DevTools.exe --mcp` no lee o no escribe stdio al lanzarlo Claude Code, el verbo pasa a
+  un proyecto de consola `DevTools.Mcp` y el resto no cambia. Probarlo antes que nada: `ping` desde Claude Code.
+- **Cualquier `Console.Write` en el camino de `--mcp` rompe el protocolo.** stdout es del MCP.
+- Una tanda que espera un login que nadie hace queda `esperando` en `estado`: la skill lo toma como entorno y se frena.
+- La skill edita código en la rama en curso del usuario: el resumen lista cada archivo con el motivo.
+
+### Piezas
+
+| Archivo | Qué es |
+|---|---|
+| `Shell/Program.cs` | Verbo `--mcp` en la primera línea de `Main` |
+| `Shell/Mcp/ServidorMcpPorStdio.cs` | Host MCP por stdio y `HerramientasDeDevTools` |
+| `Shell/Mcp/ClienteDelPipe.cs` | Cliente del pipe; abre DevTools si no está |
+| `Shell/Mcp/ServidorMcpDePruebas.cs` | Servidor del pipe dentro de DevTools |
+| `Shell/DialogosDelSistema.cs` (`Confirmar`) | La confirmación de lo que graba, sólo con `McpPreguntarAntesDeGrabar` |
+| `PruebasUI/Services/Mcp/CanalDelMcp.cs` | Mensajes, códigos, nombre del pipe, serialización |
+| `PruebasUI/Services/Mcp/AtencionDelMcp.cs` | Las herramientas |
+| `PruebasUI/Services/Mcp/RegistroEnClaudeCode.cs` | `claude mcp get/add/remove` |
+| `PruebasUI/Services/IBackDeLaApp.cs`, `PreparadorDelEntorno.cs` | Preparar el entorno |
+| `UI/Servicios/BackConTye.cs` | El back sobre tye (registrado en `MainFormBlazor`) |
+| `UI/Paginas/Configuraciones.ClaudeCode.cs` (+ bloque `Seccion.ClaudeCode` de `Configuraciones.razor`) | Estado del registro y «Registrar en Claude Code» |
+| `PruebasUI/Plantilla/ejecutar-prueba/SKILL.md` | La skill |
+
+**Tests:** `Mcp/PreparadorDelEntornoTest`, `Mcp/CanalDelMcpTest`, `Mcp/AtencionDelMcpTest`,
+`Corrida/PreparadorDelRepoDePruebasTest` (PruebasUI.Test) y `BackConTyeTest` (TyeServiceSelector.Test). El pipe, el
+stdio y el registro en Claude Code no tienen test: se prueban a mano.
+
+**Al cambiar algo:** una herramienta nueva va en `AtencionDelMcp` (lógica), en `HerramientasDeDevTools` (firma y
+descripción para Claude) y en la skill si la usa. Un código de error nuevo, en `CodigosDelMcp` y en la tabla de causas
+de la skill. Esta sección debe actualizarse cuando cambien las herramientas, sus códigos, el protocolo del pipe, el
+preparador del entorno o el registro.
+
 ## 10 · Piezas relacionadas
 
 - Carpeta de pruebas: `<repos>\.pruebas-ui\README.md`; la crea `Services/PreparadorDelRepoDePruebas.cs` desde `Plantilla\` si falta.
 - Skill: `<repos>\.claude\skills\caso-prueba\SKILL.md`, instalada desde `Plantilla\caso-prueba\SKILL.md`.
+- Skill: `<repos>\.claude\skills\ejecutar-prueba\SKILL.md`, instalada desde `Plantilla\ejecutar-prueba\SKILL.md` (§ 9g).
 - La herramienta anterior, de referencia: `_pruebas-ui/README.md` (fuera de toda solución).

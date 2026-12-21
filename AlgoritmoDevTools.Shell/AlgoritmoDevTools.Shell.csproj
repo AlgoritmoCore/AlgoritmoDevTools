@@ -74,6 +74,13 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.WindowsForms" Version="10.0.110" />
+    <!--
+      El servidor MCP que lanza Claude Code (DevTools.exe con el verbo 'mcp'): el SDK oficial de C# habla el protocolo por stdio, y
+      Hosting arma el host que lo corre. Referencia:
+      AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9g «Servidor MCP y arreglo automático».
+    -->
+    <PackageReference Include="ModelContextProtocol" Version="2.4.1" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
   </ItemGroup>
 
   <!--

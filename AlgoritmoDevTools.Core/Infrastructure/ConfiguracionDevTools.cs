@@ -71,6 +71,13 @@ public sealed class ConfiguracionDevTools
     /// </summary>
     public bool? LevantarSinWatch { get; set; }
 
+    /// <summary>
+    /// Si una tanda que pide Claude Code por el MCP y graba en la base (o corre SQL que graba) pregunta antes en DevTools.
+    /// Vacío o false corre sin preguntar, que es la idea del MCP: desatendido. True muestra el Sí/No.
+    /// </summary>
+    /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9g «Servidor MCP y arreglo automático».</remarks>
+    public bool? McpPreguntarAntesDeGrabar { get; set; }
+
     /// <summary>Último escenario o grupo elegido en el Selector: se propone al volver a abrirlo.</summary>
     public string? UltimoEscenario { get; set; }
 

@@ -28,7 +28,7 @@
                 var actual = seccion;
                 <button type="button"
                         class="ajustes-item @(_seccion == actual.Id ? "activo" : "")"
-                        @onclick="() => _seccion = actual.Id">
+                        @onclick="() => Elegir(actual.Id)">
                     @actual.Nombre
                 </button>
             }
@@ -335,6 +335,52 @@
                     </div>
                 </div>
             }
+        }
+
+        else if (_seccion is Seccion.ClaudeCode)
+        {
+            @* Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9g «Servidor MCP y arreglo automático». *@
+            <TituloDeGrupo Texto="Servidor MCP en Claude Code"
+                           Ayuda="Deja que Claude Code corra, lea y arregle pruebas de pantalla a través de este DevTools (la skill /ejecutar-prueba). Es opcional: las pruebas se corren igual desde su pantalla sin registrarlo." />
+
+            <p class="linea-estado @(_mcp is null ? "" : ClaseDelMcp(_mcp.Registrado))">
+                @if (_revisandoMcp)
+                {
+                    <span class="girando" aria-hidden="true"></span>
+                    <text>Preguntando a Claude Code...</text>
+                }
+                else
+                {
+                    @(_mcp?.Detalle ?? "Sin revisar.")
+                }
+            </p>
+
+            <div class="fila" style="margin-top:10px">
+                <button type="button" class="btn btn-secundario" disabled="@OcupadoConElMcp" @onclick="RevisarMcp">Volver a revisar</button>
+                @if (_mcp is { Registrado: not true, ClaudeEncontrado: true })
+                {
+                    <button type="button" class="btn btn-primario" disabled="@OcupadoConElMcp"
+                            title="Corre claude mcp add --scope user devtools con este DevTools. Después hay que abrir una sesión nueva de Claude Code."
+                            @onclick="RegistrarEnClaudeCode">@if (_registrandoMcp)
+                            {
+                                <span class="girando" aria-hidden="true"></span>
+                            }Registrar en Claude Code</button>
+                }
+                @if (_mcp is { HayRegistro: true })
+                {
+                    <button type="button" class="btn btn-secundario" disabled="@OcupadoConElMcp"
+                            title="Corre claude mcp remove devtools --scope user. Pruebas de pantalla sigue andando sin el MCP."
+                            @onclick="DesinstalarDeClaudeCode">@if (_desinstalandoMcp)
+                            {
+                                <span class="girando" aria-hidden="true"></span>
+                            }Desinstalar de Claude Code</button>
+                }
+            </div>
+
+            <label class="fila" style="margin-top:12px" title="Apagado, Claude Code corre por el MCP también las tandas que graban en la base local o corren SQL, sin que DevTools pregunte. Prendido, DevTools muestra un Sí/No y, si no se acepta, la tanda no corre.">
+                <input type="checkbox" checked="@McpPregunta" @onchange="CambiarMcpPregunta" />
+                Preguntar antes de correr lo que graba en la base (pedidos de Claude Code)
+            </label>
         }
 
         else if (_seccion is Seccion.Actualizaciones)

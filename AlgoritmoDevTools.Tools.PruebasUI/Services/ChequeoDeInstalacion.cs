@@ -79,9 +79,13 @@ public static class ChequeoDeInstalacion
 
         var preparacion = servicio.PrepararCarpeta();
         var repos = RutasDeTrabajo.CarpetaDeRepositorios;
-        chequeos.Add(new("Skill /caso-prueba", !preparacion.SkillDesactualizada, preparacion.SkillDesactualizada
-            ? $"{PreparadorDelRepoDePruebas.RutaDeLaSkill(repos)} no es la de este DevTools: actualizala."
-            : $"{PreparadorDelRepoDePruebas.RutaDeLaSkill(repos)} (Claude Code abierto en {repos})."));
+        foreach (var skill in PreparadorDelRepoDePruebas.Skills)
+        {
+            var desactualizada = PreparadorDelRepoDePruebas.SkillDesactualizada(repos, skill);
+            chequeos.Add(new($"Skill /{skill}", !desactualizada, desactualizada
+                ? $"{PreparadorDelRepoDePruebas.RutaDeLaSkill(repos, skill)} no es la de este DevTools: actualizala."
+                : $"{PreparadorDelRepoDePruebas.RutaDeLaSkill(repos, skill)} (Claude Code abierto en {repos})."));
+        }
 
         var carpeta = servicio.CarpetaDelRepo;
         var repoValido = RepoValido(carpeta);

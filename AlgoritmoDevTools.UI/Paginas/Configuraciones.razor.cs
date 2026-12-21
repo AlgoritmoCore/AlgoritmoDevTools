@@ -19,6 +19,7 @@ public enum Seccion
     Inicio,
     MenuContextual,
     VisualStudio,
+    ClaudeCode,
     ExportarEImportar,
     Actualizaciones
 }
@@ -42,9 +43,10 @@ public partial class Configuraciones : IDisposable
         new(Seccion.Repositorios, "General", "Repositorios"),
         new(Seccion.PerfilesDeDesarrollo, "General", "Perfiles de desarrollo"),
         new(Seccion.PruebasDePantalla, "General", "Pruebas de pantalla"),
-        new(Seccion.Inicio, "Integración con Windows", "Inicio con Windows"),
-        new(Seccion.MenuContextual, "Integración con Windows", "Menú contextual"),
-        new(Seccion.VisualStudio, "Integración con Visual Studio", "Extensiones"),
+        new(Seccion.Inicio, "Integración", "Inicio con Windows"),
+        new(Seccion.MenuContextual, "Integración", "Menú contextual"),
+        new(Seccion.VisualStudio, "Integración", "Visual Studio"),
+        new(Seccion.ClaudeCode, "Integración", "Claude Code"),
         new(Seccion.ExportarEImportar, "Configuración", "Exportar e importar"),
         new(Seccion.Actualizaciones, "Configuración", "Actualizaciones")
     ];
@@ -130,7 +132,7 @@ public partial class Configuraciones : IDisposable
     protected override void OnInitialized()
     {
         _temas.TemaCambiado += OnTemaCambiado;
-        if (Inicial is { } pedida) _seccion = pedida;
+        if (Inicial is { } pedida) Elegir(pedida);
         RevisarCarpeta();
         RevisarMenus();
         RevisarLaExtension();

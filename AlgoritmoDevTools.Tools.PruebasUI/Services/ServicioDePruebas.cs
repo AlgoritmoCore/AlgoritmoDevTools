@@ -36,9 +36,13 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
     private int _anchoDelPanel = 900;
     private int _pestaniaDelPanel;
 
-    public ServicioDePruebas(RepositorioDePruebas repositorio)
+    private readonly IBackDeLaApp? _back;
+
+    /// <param name="back">El back de la app (tye), para levantarlo antes de una tanda si no corre; null no lo mira.</param>
+    public ServicioDePruebas(RepositorioDePruebas repositorio, IBackDeLaApp? back = null)
     {
         _repositorio = repositorio;
+        _back = back;
         _sesion = new SesionDePruebas(repositorio);
         Front = new FrontDeLaApp(repositorio.CarpetaDeDatos);
         Front.Cambio += Notificar;
@@ -51,6 +55,12 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
 
     /// <summary>El front de la app, levantado desde la pantalla (§4.10 del plan).</summary>
     public FrontDeLaApp Front { get; }
+
+    /// <summary>El back de la app, si DevTools lo registró (para <c>estado_del_entorno</c> del MCP).</summary>
+    public IBackDeLaApp? Back => _back;
+
+    /// <summary>El front que mira el preparador del entorno. Los tests lo reemplazan para no levantar uno de verdad.</summary>
+    internal IPiezaDelEntorno? FrontParaPreparar { get; set; }
 
     public ComandoDelFront ComandoDelFront(bool compilar = true) => Services.ComandoDelFront.De(Configuracion(), compilar);
 
@@ -587,8 +597,14 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
         }
     }
 
-    /// <summary>Corre una tanda. Los casos que chocan corren en el orden de la tanda; los que no, en paralelo si se pidió.</summary>
-    public async Task CorrerAsync(IReadOnlyList<string> pedidos, OpcionesDeCorrida opciones)
+    /// <summary>
+    /// Corre una tanda. Los casos que chocan corren en el orden de la tanda; los que no, en paralelo si se pidió. Antes de
+    /// abrir el browser levanta el back y el front si no corren (<see cref="PreparadorDelEntorno"/>).
+    /// </summary>
+    /// <param name="alArmar">Recibe el id de la corrida en cuanto la tanda queda armada, antes de preparar el entorno: el
+    /// MCP lo devuelve enseguida sin esperar la tanda.</param>
+    /// <remarks>Referencia: AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9g «Servidor MCP y arreglo automático».</remarks>
+    public async Task CorrerAsync(IReadOnlyList<string> pedidos, OpcionesDeCorrida opciones, Action<string>? alArmar = null)
     {
         if (!await _unaCosa.WaitAsync(0))
         {
@@ -622,6 +638,15 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
 
         try
         {
+            Cambiar(Actividad.PreparandoElEntorno, "Revisando si el back y el front corren...");
+            // Recién ahora: con la actividad ya puesta, un segundo pedido del MCP ve la herramienta ocupada.
+            alArmar?.Invoke(corrida);
+            var preparador = new PreparadorDelEntorno(_back, FrontParaPreparar ?? new FrontParaLaTanda(Front, Configuracion));
+            if (await preparador.PrepararAsync(detalle => Cambiar(Actividad.PreparandoElEntorno, detalle), cancelacion) is { } sinEntorno)
+            {
+                NoCorre(sinEntorno);
+                return;
+            }
             Cambiar(Actividad.Arrancando, "Preparando el browser de pruebas");
             PedirPanel();
             var repos = await Task.Run(() => Versiones.DeLosRepos(configuracion), cancelacion);
@@ -1186,6 +1211,7 @@ public sealed partial class ServicioDePruebas : IAsyncDisposable
 
     public string DescribirActividad() => Actividad switch
     {
+        Actividad.PreparandoElEntorno => "preparando el entorno para una tanda",
         Actividad.Arrancando or Actividad.Corriendo => "corriendo una tanda",
         Actividad.EsperandoLogin => "esperando el login para seguir la tanda",
         Actividad.Login => "abierta la ventana de login",

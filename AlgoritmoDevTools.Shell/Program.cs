@@ -11,6 +11,14 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        // El servidor MCP que lanza Claude Code va antes que nada: la limpieza del actualizador, el menú contextual y el
+        // widget no tienen nada que hacer en ese proceso, y la salida estándar es del protocolo.
+        if (args is [VerboMcp, ..])
+        {
+            Mcp.ServidorMcpPorStdio.Ejecutar();
+            return;
+        }
+
         ApplicationConfiguration.Initialize();
 
         // Arranque después de actualizar: la versión anterior largó ésta y se está cerrando. Hay que
@@ -68,6 +76,13 @@ static class Program
     /// tiene que seguir mientras siga el entorno, y la ventana se cierra mucho antes que eso.
     /// </summary>
     public const string VerboBarra = "--barra";
+
+    /// <summary>
+    /// El servidor MCP por stdio que registra Pruebas de pantalla en Claude Code: no abre ventana, le reenvía cada
+    /// pedido al DevTools abierto por un named pipe. Referencia:
+    /// AlgoritmoDevTools.Tools.PruebasUI/README.referencia-tecnica-funcional-pruebas-ui.md, § 9g «Servidor MCP y arreglo automático».
+    /// </summary>
+    public const string VerboMcp = AlgoritmoDevTools.Tools.PruebasUI.Services.Mcp.RegistroEnClaudeCode.Verbo;
 
     /// <summary>
     /// Abre la ventana HTML. Es lo que hace el arranque sin argumentos; queda como verbo explicito
