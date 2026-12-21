@@ -532,6 +532,10 @@ public partial class PruebasUIPagina : IAsyncDisposable
     private static bool HayDescripcionCompleta(NodoDeCasos caso) =>
         caso.Descripcion is { } descripcion && DocumentosDeCasos.HayMasQueLaBreve(descripcion);
 
+    /// <summary>La descripción (Markdown) del caso de ese archivo, para el icono de «Corrida en vivo»; null si no tiene.</summary>
+    private string? DescripcionDe(string archivo) =>
+        _nodos.FirstOrDefault(n => n.EsCaso && string.Equals(n.Archivo, archivo, StringComparison.OrdinalIgnoreCase))?.Descripcion;
+
     /// <summary>Abre el lector con el Markdown del archivo (el de una carpeta) o, sin archivo, con el texto (la descripción del caso).</summary>
     private void Leer(string titulo, string? archivo, string? texto)
     {

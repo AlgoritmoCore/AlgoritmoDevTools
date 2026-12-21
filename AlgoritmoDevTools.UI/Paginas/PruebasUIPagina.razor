@@ -414,11 +414,8 @@
             @if (Servicio.Tanda is { } tanda)
             {
                 <div class="metadatos">
-                    <span><b>@tanda.Pedido</b> · corrida <span class="mono">@tanda.Corrida</span> · @tanda.Ok OK · @tanda.Fallas fallaron@(tanda.Defectos > 0 ? $" · {tanda.Defectos} por defectos conocidos" : "")@(tanda.Fin is null ? " · corriendo" : $" · terminó a las {tanda.Fin:HH:mm}")</span>
-                    @if (tanda.Codigo is not null)
-                    {
-                        <span class="mono">Código: @tanda.Codigo</span>
-                    }
+                    @* Los commits con que corrió la tanda van en el tooltip de la corrida: en su lugar, cada caso tiene el icono de su descripción. *@
+                    <span><b>@tanda.Pedido</b> · corrida <span class="mono" title="@(tanda.Codigo is null ? null : $"Código: {tanda.Codigo}")">@tanda.Corrida</span> · @tanda.Ok OK · @tanda.Fallas fallaron@(tanda.Defectos > 0 ? $" · {tanda.Defectos} por defectos conocidos" : "")@(tanda.Fin is null ? " · corriendo" : $" · terminó a las {tanda.Fin:HH:mm}")</span>
                 </div>
                 @foreach (var aviso in tanda.Avisos)
                 {
@@ -430,7 +427,16 @@
                         @foreach (var caso in tanda.Casos)
                         {
                             <tr class="elegible" @onclick="() => VerResultadoDeLaTanda(tanda.Corrida, caso.Nombre)">
-                                <td>@caso.Nombre<br /><span class="sub">@caso.Carpeta</span></td>
+                                <td>
+                                    @caso.Nombre
+                                    @if (DescripcionDe(caso.Archivo) is { } descripcionEnVivo)
+                                    {
+                                        <button type="button" class="btn btn-icono boton-descripcion" aria-label="Ver la descripción del caso"
+                                                title="@DocumentosDeCasos.Breve(descripcionEnVivo) — Ver la descripción completa, con formato."
+                                                @onclick="() => Leer(caso.Nombre, null, descripcionEnVivo)" @onclick:stopPropagation="true">@((MarkupString)IconosSvg.Descripcion)</button>
+                                    }
+                                    <br /><span class="sub">@caso.Carpeta</span>
+                                </td>
                                 <td class="@ClaseDe(caso.Estado)">@caso.Estado@(caso.Pestania is { } p && tanda.Casos.Any(c => c.Pestania > 0) ? $" · pestaña {p + 1}" : "")</td>
                                 <td>
                                     @caso.Paso
