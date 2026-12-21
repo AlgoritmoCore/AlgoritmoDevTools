@@ -1,5 +1,4 @@
 ﻿using AlgoritmoDevTools.Integrations.SoftCerealCore.Perfiles;
-using AlgoritmoDevTools.Integrations.SoftCerealCore.Perfiles;
 using AlgoritmoDevTools.UI.Servicios;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
