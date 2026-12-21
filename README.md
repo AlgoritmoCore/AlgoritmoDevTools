@@ -269,7 +269,7 @@ new HerramientaUI(
     typeof(Paginas.MiToolPagina)),
 ```
 
-Y el ícono en `IconosSvg`: **SVG en línea de 16×16, trazo 1,6, sin relleno**, en la misma grilla que los demás. Es lo que hace que se lean como un juego y no como íconos sueltos; además toman el color del tema solos.
+Y el ícono en `IconosSvg`: **un ícono de Bootstrap Icons, con el path copiado tal cual en `<svg class="ico-bi" viewBox="0 0 16 16">`**. Sin `ico-bi` el panel lo pinta con contorno y se ve deformado. El formato de los íconos de botón, el `<summary>` que lleva cada constante y la trampa completa están en [Interfaz HTML](AlgoritmoDevTools.UI/README.referencia-tecnica-funcional-interfaz-html.md), «Los íconos».
 
 Si la herramienta necesita algo configurable, una entrada más en `Configuraciones.Secciones` y su bloque en el markup. La pantalla es un menú a la izquierda con el contenido al lado, y las secciones de un mismo grupo tienen que ir seguidas en la lista: el agrupado sale de ahí.
 
@@ -311,7 +311,7 @@ Los siete pasos de arriba son el camino mínimo. Esta es la lista entera de luga
 | Registrar sus servicios | `MainFormBlazor.RegistrarServiciosDeHerramientas` | Si guarda algo |
 | Escribir la pantalla | `AlgoritmoDevTools.UI/Paginas/MiToolPagina.razor` + `.razor.cs` | Sí |
 | Anotarla en el catálogo | `CatalogoDeHerramientas.Todas`, en el orden en que va en el menú | Sí |
-| Dibujar su ícono | `IconosSvg`: SVG en línea 16×16, trazo 1,6, sin relleno | Sí |
+| Sumar su ícono | `IconosSvg`: ícono de Bootstrap Icons en `<svg class="ico-bi" viewBox="0 0 16 16">` | Sí |
 | Sumar su menú del explorador | `MenusContextuales.Todos`, y un `Sincronizar` en la pantalla tras cada alta o baja | Si deja algo en el clic derecho |
 | Sumar lo suyo al archivo que se exporta | `SeleccionDeExportacion`, `PrepararSeleccion`, `Armar` y una `<RamaDeExportacion>` más | Si guarda algo que le sirva a otro |
 | Sumar su sección de ajustes | `Configuraciones.Secciones` y su bloque en el markup | Si tiene algo configurable |

@@ -190,6 +190,37 @@ El tooltip es propio y no el del sistema: el del `title` tiene la demora y el as
 
 Cada tema define su `--tooltip-fondo`: el acento llevado casi al negro, para que el globo se lea como su sombra.
 
+### Los íconos
+
+Todos salen de **Bootstrap Icons** (MIT, `twbs/icons`) y van como **SVG en línea**, en constantes de
+`IconosSvg` (`AlgoritmoDevTools.UI/CatalogoDeHerramientas.cs`), no como fuente ni como archivo. Así toman el color del
+tema y la aplicación no le pide nada a la red. Hay dos formatos, según dónde se muestra el ícono:
+
+| Dónde va | Formato de la constante | Quién lo pinta |
+|---|---|---|
+| Panel lateral (`HerramientaUI` del catálogo, `Home` y `Configuraciones` de `Shell.razor`) y barra de tye | `<svg class="ico-bi" viewBox="0 0 16 16">`, sin `aria-hidden` | `.nav-item svg.ico-bi` (`app.css:201-206`) y `.barra-solapa .ico-bi` / `.barra-accion .ico-bi` |
+| Botones dentro de una pantalla (`btn btn-icono`) | `<svg viewBox="0 0 16 16" aria-hidden="true">` | `.btn-icono svg { fill: currentColor }` (`app.css:578`) |
+
+Cada constante lleva un `<summary>` de una línea con lo que dibuja, su nombre en Bootstrap entre paréntesis y para qué
+se usa: `/// <summary>Marcador con más (bookmark-plus), para Preparar versión.</summary>`. El path se copia tal cual del
+SVG de Bootstrap; del `<svg>` original se descartan `xmlns`, `width`, `height`, `fill` y su `class="bi bi-…"`.
+
+Un ícono del panel que también se usa en un botón (`Comandos` en `Configuraciones.razor`, `ActualizarBase` en
+`CommandsMakerPagina.razor`) **mantiene el formato del panel**: `ico-bi` sólo tiene reglas en el panel y en la barra, y
+en un `btn-icono` se pinta igual por `fill: currentColor`.
+
+**La trampa: un ícono del panel sin `ico-bi` se ve deformado.** `.nav-item svg` (`app.css:186`) es la regla de los
+íconos trazados a mano: `stroke` de 1,6 y `fill: none`. Una silueta de Bootstrap pintada así queda con un contorno
+grueso alrededor de cada detalle: los finos se empastan en una mancha y los simples quedan en negrita. Pasó el
+21/12 con *Planes de actualización* (`database-up`) y *Preparar versión*, que entraron con el formato de botón. Si un
+ícono nuevo del panel se ve más grueso o más oscuro que los demás, lo primero es mirar si le falta `ico-bi`.
+
+La única excepción es `IconosSvg.Drift`, trazado a mano, que quedó así porque su herramienta está oculta del panel.
+Los íconos de la barra de tye que no son SVG (caracteres de `Segoe MDL2 Assets`) están en
+`AlgoritmoDevTools.Tools.TyeServiceSelector/README.referencia-tecnica-funcional-selector-de-servicios.md`, «Los iconos».
+
+Esta sección debe actualizarse si cambia el CSS que pinta los íconos o si se suma un lugar nuevo donde se muestran.
+
 ## 5.2. Dónde va cada aviso: la barra de estado y las pastillas
 
 Hay **dos** canales, y sirven para cosas distintas. Elegir mal el canal es cómo se pierde un aviso.
