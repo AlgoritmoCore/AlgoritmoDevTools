@@ -17,10 +17,10 @@
 
     <!--
       La versión que muestra y compara el actualizador. Tiene que coincidir con la etiqueta del
-      release: la etiqueta v1.5.2 publica el ejecutable que dice 1.5.2, y es con eso que cada
+      release: la etiqueta v1.6.0 publica el ejecutable que dice 1.6.0, y es con eso que cada
       instalación decide si la de GitHub es más nueva que la suya.
     -->
-    <Version>1.5.2</Version>
+    <Version>1.6.0</Version>
 
     <!--
       Publish: un solo .exe autocontenido con el runtime de .NET 10 y todos los DLLs embebidos.
