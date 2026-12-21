@@ -1,0 +1,18 @@
+@*
+    Aviso de que falta PowerShell 7, con el botón para instalarlo al lado. Lo usan las pantallas que corren scripts de
+    AlgoritmoCore con pwsh (Planes de actualización y Preparar versión) en lugar de mostrar el error de no encontrarlo.
+
+    Referencia: docs/handoff-devtools-consolidacion-sql.md, «PowerShell 7».
+*@
+@using AlgoritmoDevTools.UI.Servicios
+@inject BarraDeEstado Barra
+
+<div class="fila aviso-powershell" role="status">
+    <span class="estado-advertencia">@Herramienta necesita PowerShell 7, y no está instalado.</span>
+    <button type="button" class="btn btn-primario" disabled="@_instalando"
+            title="Corre winget install Microsoft.PowerShell. Windows pide permiso de administrador; no hace falta reiniciar DevTools."
+            @onclick="Instalar">@if (_instalando)
+            {
+                <span class="girando" aria-hidden="true"></span>
+            }Instalar PowerShell 7</button>
+</div>

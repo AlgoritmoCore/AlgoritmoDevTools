@@ -54,7 +54,11 @@ public partial class PlanesDeActualizacionPagina
 
     private static IEnumerable<PerfilDeDesarrollo> Perfiles => PerfilesService.Shared.Perfiles()
         .Where(perfil => perfil.Estado == EstadoDelPerfil.Configurado);
-    private bool Ocupado => _ejecucion is not null || _desacoplada is not null || _dialogo || _consultandoContexto;
+    // Sin PowerShell 7 todo lo que corre dev.ps1 fallaría: queda bloqueado hasta instalarlo desde AvisoPowerShell7.
+    // Referencia: docs/handoff-devtools-consolidacion-sql.md, «PowerShell 7».
+    private bool _hayPowerShell7 = true;
+    private bool Ocupado => _ejecucion is not null || _desacoplada is not null || _dialogo || _consultandoContexto
+        || !_hayPowerShell7;
     private string? ServidorBuilding => _perfilServidorBuilding == _perfilDestino ? _servidorBuilding : null;
     private bool PuedePreparar => !Ocupado && _confirmarDestino
         && (_tag == OrigenCheckout ? _checkout is not null : _tags.Any(t => t.Ref == _tag))
@@ -94,6 +98,22 @@ public partial class PlanesDeActualizacionPagina
     {
         _perfilSello = _perfilDestino = PerfilesService.Shared.Activo?.Nombre ?? "";
         _perfilEnsayo = _perfilInstalacion = _perfilDestino;
+        _hayPowerShell7 = InstaladorDePowerShell7.Disponible();
+        if (_hayPowerShell7)
+        {
+            await Iniciar();
+        }
+    }
+
+    /// <summary>PowerShell 7 quedó instalado desde el aviso: carga lo que no pudo cargar al abrir.</summary>
+    private async Task AlInstalarPowerShell7()
+    {
+        _hayPowerShell7 = true;
+        await Iniciar();
+    }
+
+    private async Task Iniciar()
+    {
         await ConsultarContexto(iniciar: true);
         if (_checkout is not null && PlanesDeActualizacionService.Actual(_versionDestino, _checkout.Rama, _checkout.Commit) is { } estado
             && (PlanesDeActualizacionService.EsPreparacion(estado.Accion)

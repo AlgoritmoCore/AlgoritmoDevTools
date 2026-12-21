@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AlgoritmoDevTools.Core.Infrastructure;
+using AlgoritmoDevTools.Integrations.SoftCerealCore.Perfiles;
 
 namespace AlgoritmoDevTools.Integrations.SoftCerealCore.Actualizaciones;
 
@@ -103,7 +104,9 @@ public sealed class PrepararVersionService(string core)
             throw new InvalidOperationException("Ya hay una operación de versión en curso. Actualizá cuando termine.");
         try
         {
-            var proceso = await Task.Run(() => ProcessRunner.RunProcess("pwsh", args, core));
+            // El mismo PowerShell 7 que Planes de actualización: SOFTCEREALCORE_PWSH, el PATH o la instalación estándar.
+            var pwsh = LanzadorDevPs1.Ejecutable(requierePowerShell7: true);
+            var proceso = await Task.Run(() => ProcessRunner.RunProcess(pwsh, args, core));
             var resultado = File.Exists(archivo)
                 ? JsonSerializer.Deserialize<ResultadoPreparacion>(await File.ReadAllTextAsync(archivo), JsonSerializerOptions.Web)
                 : null;

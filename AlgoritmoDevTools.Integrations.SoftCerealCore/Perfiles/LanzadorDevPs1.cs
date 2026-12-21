@@ -14,7 +14,7 @@ namespace AlgoritmoDevTools.Integrations.SoftCerealCore.Perfiles;
 public sealed class LanzadorDevPs1
 {
     private const string RequisitoPowerShell7 =
-        "Planes de actualización requiere PowerShell 7. Instalalo y reiniciá DevTools, o configurá SOFTCEREALCORE_PWSH con la ruta a pwsh.exe.";
+        "Planes de actualización y Preparar versión requieren PowerShell 7. Instalalo desde cualquiera de las dos pantallas, o configurá SOFTCEREALCORE_PWSH con la ruta a pwsh.exe.";
 
     private const string PowerShellAnteriorA7 = "if ($PSVersionTable.PSVersion.Major -lt 7)";
     private const string RechazarPowerShellAnterior =
@@ -249,6 +249,7 @@ public sealed class LanzadorDevPs1
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlgoritmoDevTools", "Perfiles");
 
     /// <summary>PowerShell a usar: <c>SOFTCEREALCORE_PWSH</c> (como dev.sh), <c>pwsh</c> si está en el PATH, o Windows PowerShell.</summary>
+    /// <remarks>Referencia: docs/handoff-devtools-consolidacion-sql.md, «PowerShell 7».</remarks>
     public static string Ejecutable(bool requierePowerShell7 = false)
     {
         var elegido = Environment.GetEnvironmentVariable("SOFTCEREALCORE_PWSH");

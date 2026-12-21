@@ -2,7 +2,42 @@
 
 **Planes de actualización** trabaja sobre el checkout de AlgoritmoCore elegido en **Configuraciones → Repositorios**. DevTools muestra las decisiones, el avance y los resultados. Core compara los catálogos, escribe los artefactos, ejecuta los ensayos y agrega los archivos acreditados al índice de Git. El commit de entrega queda a cargo de quien consolida.
 
-Esta pantalla requiere PowerShell 7. DevTools usa `SOFTCEREALCORE_PWSH` si apunta a un ejecutable, o busca `pwsh.exe` en el PATH y en la instalación estándar de Windows.
+Esta pantalla requiere PowerShell 7, igual que **Preparar versión**. Ver «PowerShell 7».
+
+## PowerShell 7
+
+Planes de actualización (`dev.ps1 db`) y Preparar versión (`Dev/Prepare-Release.ps1`) corren con PowerShell 7. Los dos lo
+resuelven con `LanzadorDevPs1.Ejecutable(requierePowerShell7: true)`, en este orden:
+1. `SOFTCEREALCORE_PWSH`, si apunta a un archivo que existe;
+2. `pwsh.exe` en el PATH;
+3. la instalación estándar, `%ProgramFiles%\PowerShell\7\pwsh.exe`.
+
+Si no hay ninguno, tira `InvalidOperationException`.
+
+**Si falta, la pantalla lo dice al abrir y ofrece instalarlo.** Al abrirse, cada pantalla pregunta
+`InstaladorDePowerShell7.Disponible()`. Si da false:
+- no corre nada, y `Ocupado` / `Ocupada` deshabilita todas sus acciones;
+- muestra `AvisoPowerShell7` (`AlgoritmoDevTools.UI/Componentes/`): el aviso con el botón **Instalar PowerShell 7** al lado.
+
+El botón corre `winget install --id Microsoft.PowerShell --exact --source winget` aceptando los acuerdos, sin
+preguntas de winget (`InstaladorDePowerShell7.InstalarAsync`). Es el MSI de máquina, así que Windows pide permiso de
+administrador. Al terminar, el componente vuelve a preguntar `Disponible()`. Si ya está, la pantalla carga lo que no
+pudo cargar al abrir (`AlInstalarPowerShell7`).
+
+- **No hace falta reiniciar DevTools.** El PATH del proceso no se entera de la instalación, pero el paso 3 encuentra
+  `pwsh.exe` en `Program Files`.
+- **No decidir por el código de salida de winget**, sino por `Disponible()`: lo que importa es que DevTools lo
+  encuentre.
+- **Sin winget** (`Win32Exception`), la barra manda a instalarlo desde `https://aka.ms/powershell`.
+- **Salir de la pantalla no corta la instalación**: cortar winget a mitad de camino es peor que dejarlo terminar.
+  Sólo se calla el aviso final.
+
+**Trampa (vista el 21/12): Preparar versión lanzaba `"pwsh"` a secas.** Sin PowerShell 7 en el PATH, eso daba
+`Win32Exception` («El sistema no puede encontrar el archivo especificado») al pasar de Planes a Preparar versión.
+**No volver a lanzar `pwsh` por nombre:** cualquier script nuevo que necesite PowerShell 7 pasa por
+`LanzadorDevPs1.Ejecutable(requierePowerShell7: true)` y su pantalla muestra `AvisoPowerShell7`.
+
+Esta sección debe actualizarse si cambia cómo se resuelve PowerShell 7 o si otra pantalla pasa a necesitarlo.
 
 ## Flujo vigente
 

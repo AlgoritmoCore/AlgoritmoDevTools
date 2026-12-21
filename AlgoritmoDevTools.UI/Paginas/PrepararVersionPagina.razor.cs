@@ -1,5 +1,6 @@
 using AlgoritmoDevTools.Core.Infrastructure;
 using AlgoritmoDevTools.Integrations.SoftCerealCore.Actualizaciones;
+using AlgoritmoDevTools.Integrations.SoftCerealCore.Perfiles;
 using Microsoft.AspNetCore.Components;
 
 namespace AlgoritmoDevTools.UI.Paginas;
@@ -19,7 +20,10 @@ public partial class PrepararVersionPagina
     private ResultadoPreparacion? _estado;
     private VistaPreviaVersion? _previa;
 
-    private bool Ocupada => _tarea is not null;
+    // Sin PowerShell 7 Prepare-Release.ps1 no corre: queda bloqueada hasta instalarlo desde AvisoPowerShell7.
+    // Referencia: docs/handoff-devtools-consolidacion-sql.md, «PowerShell 7».
+    private bool _hayPowerShell7 = true;
+    private bool Ocupada => _tarea is not null || !_hayPowerShell7;
     private bool Parche => _tipo == "patch";
     private bool Selectivo => Parche && _componentes == "selectivo";
     private bool FaltaBase => _estado?.NeedsBaseline == true;
@@ -29,7 +33,18 @@ public partial class PrepararVersionPagina
         Parche ? "" : _anio.Trim(), Selectivo ? string.Join(",", _seleccion.Order()) : Parche ? _componentes : "",
         FaltaBase && _baseConfirmada ? _base.Trim() : "", _incidencia.Trim(), _aviso.Trim());
 
-    protected override Task OnInitializedAsync() => Cargar();
+    protected override Task OnInitializedAsync()
+    {
+        _hayPowerShell7 = InstaladorDePowerShell7.Disponible();
+        return _hayPowerShell7 ? Cargar() : Task.CompletedTask;
+    }
+
+    /// <summary>PowerShell 7 quedó instalado desde el aviso: lee los repositorios, que no pudo leer al abrir.</summary>
+    private Task AlInstalarPowerShell7()
+    {
+        _hayPowerShell7 = true;
+        return Cargar();
+    }
 
     private Task Cargar() => Ejecutar("Leyendo los repositorios…", async servicio =>
     {

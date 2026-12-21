@@ -52,7 +52,11 @@
     {
         <p class="linea-estado estado-advertencia" role="status">@publicacion.Message</p>
     }
-    @if (_errorEstado is not null || _errorCheckout is not null)
+    @if (!_hayPowerShell7)
+    {
+        <AvisoPowerShell7 Herramienta="Planes de actualización" Instalado="AlInstalarPowerShell7" />
+    }
+    else if (_errorEstado is not null || _errorCheckout is not null)
     {
         <p class="linea-estado estado-error" role="status">@(_errorEstado ?? _errorCheckout)</p>
     }

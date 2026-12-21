@@ -6,6 +6,11 @@
 
 <TituloDePagina Texto="Preparar versión" />
 
+@if (!_hayPowerShell7)
+{
+    <AvisoPowerShell7 Herramienta="Preparar versión" Instalado="AlInstalarPowerShell7" />
+}
+
 <div class="planes-de-actualizacion salto-formulario">
     <section class="salto-panel">
         <header class="salto-cabecera">
