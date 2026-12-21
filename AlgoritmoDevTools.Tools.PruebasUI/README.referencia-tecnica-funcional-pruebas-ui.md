@@ -175,7 +175,7 @@ Plan y decisiones: `.planes/DevTools/PruebasUI/PruebasUI - Pruebas de pantalla d
 | `AlgoritmoDevTools.UI/Componentes/CarruselDeCapturas.razor(.cs)` | Carrusel de las capturas de un caso en Historial y fallas |
 | `AlgoritmoDevTools.UI/Servicios/IVentanaDelPanel.cs`, `AlgoritmoDevTools.Shell/VentanaDelPanel.cs`, `AlgoritmoDevTools.UI/RaizDelPanel.razor` | El panel separado en una ventana del Shell |
 | `AlgoritmoDevTools.UI/Paginas/Configuraciones.PruebasDePantalla.cs` | La carpeta del repo de pruebas |
-| `AlgoritmoDevTools.UI/Componentes/CredencialesDePruebas.razor` | Usuario, contraseña y grupo económico del login automático: en Configuraciones y en la pantalla (es la solapa que abre la llave, a la derecha de las solapas) |
+| `AlgoritmoDevTools.UI/Componentes/CredencialesDePruebas.razor` | Usuario, contraseña y grupo económico del login automático: **sólo en la pantalla** (la solapa que abre la llave, a la derecha de las solapas). No va en Configuraciones › Pruebas de pantalla, que sólo tiene la carpeta del repo (pedido del usuario, 04/12) |
 
 ## 3 · El browser de pruebas
 
