@@ -248,8 +248,11 @@ public sealed class LanzadorDevPs1
     private static string CarpetaDeScripts => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AlgoritmoDevTools", "Perfiles");
 
-    /// <summary>PowerShell a usar: <c>SOFTCEREALCORE_PWSH</c> (como dev.sh), <c>pwsh</c> si está en el PATH, o Windows PowerShell.</summary>
-    /// <remarks>Referencia: docs/handoff-devtools-consolidacion-sql.md, «PowerShell 7».</remarks>
+    /// <summary>
+    /// PowerShell a usar: <c>SOFTCEREALCORE_PWSH</c> (como dev.sh) o PowerShell 7, esté en el PATH o no. Windows
+    /// PowerShell 5.1 queda sólo para cuando no hay PowerShell 7 y la acción no lo requiere.
+    /// </summary>
+    /// <remarks>Referencia: docs/handoff-devtools-consolidacion-sql.md, «PowerShell 7» y «Módulo SqlServer».</remarks>
     public static string Ejecutable(bool requierePowerShell7 = false)
     {
         var elegido = Environment.GetEnvironmentVariable("SOFTCEREALCORE_PWSH");
@@ -259,15 +262,14 @@ public sealed class LanzadorDevPs1
         }
         var pwsh = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Select(carpeta => carpeta.Trim())
-            .Select(carpeta => Path.Combine(requierePowerShell7 ? carpeta.Trim('"') : carpeta, "pwsh.exe"))
+            .Select(carpeta => carpeta.Trim().Trim('"'))
+            // Un DevTools ya abierto no ve los cambios del PATH: se miran también las carpetas donde queda instalado.
+            .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PowerShell", "7"))
+            .Append(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps"))
+            .Select(carpeta => Path.Combine(carpeta, "pwsh.exe"))
             .FirstOrDefault(File.Exists);
         if (pwsh is not null) return pwsh;
-        if (!requierePowerShell7) return "powershell.exe";
-
-        var instalado = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-            "PowerShell", "7", "pwsh.exe");
-        return File.Exists(instalado) ? instalado : throw new InvalidOperationException(RequisitoPowerShell7);
+        return requierePowerShell7 ? throw new InvalidOperationException(RequisitoPowerShell7) : "powershell.exe";
     }
 
     /// <summary>Corre <c>dev.ps1</c> con la salida en vivo. No tira por el código de salida.</summary>

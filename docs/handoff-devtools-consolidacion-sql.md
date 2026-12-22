@@ -6,29 +6,50 @@ Esta pantalla requiere PowerShell 7, igual que **Preparar versión**. Ver «Powe
 
 ## PowerShell 7
 
-Planes de actualización (`dev.ps1 db`) y Preparar versión (`Dev/Prepare-Release.ps1`) corren con PowerShell 7. Los dos lo
-resuelven con `LanzadorDevPs1.Ejecutable(requierePowerShell7: true)`, en este orden:
+**Es el predeterminado para todo lo que DevTools corre de AlgoritmoCore.** `LanzadorDevPs1.Ejecutable()` lo busca en
+este orden:
 1. `SOFTCEREALCORE_PWSH`, si apunta a un archivo que existe;
 2. `pwsh.exe` en el PATH;
-3. la instalación estándar, `%ProgramFiles%\PowerShell\7\pwsh.exe`.
+3. `%ProgramFiles%\PowerShell\7\pwsh.exe`, donde lo deja el instalador MSI;
+4. `%LOCALAPPDATA%\Microsoft\WindowsApps\pwsh.exe`, donde lo deja el paquete MSIX (winget o la Store).
 
-Si no hay ninguno, tira `InvalidOperationException`.
+Si no hay ninguno, depende de quién lo pide:
+- **Planes de actualización** (`dev.ps1 db`) y **Preparar versión** (`Dev/Prepare-Release.ps1`) lo requieren
+  (`requierePowerShell7: true`): tira `InvalidOperationException`.
+- **El resto** (Migraciones, Perfiles, restaurar una base, la consola de `dev.ps1 run`) corre con Windows PowerShell 5.1.
 
-**Si falta, la pantalla lo dice al abrir y ofrece instalarlo.** Al abrirse, cada pantalla pregunta
-`InstaladorDePowerShell7.Disponible()`. Si da false:
-- no corre nada, y `Ocupado` / `Ocupada` deshabilita todas sus acciones;
-- muestra `AvisoPowerShell7` (`AlgoritmoDevTools.UI/Componentes/`): el aviso con el botón **Instalar PowerShell 7** al lado.
+**La búsqueda es la misma en los dos casos.** Antes, los pasos 3 y 4 no corrían para el resto: con PowerShell 7
+instalado pero fuera del PATH, Planes usaba 7 y Migraciones 5.1.
 
-El botón corre `winget install --id Microsoft.PowerShell --exact --source winget` aceptando los acuerdos, sin
-preguntas de winget (`InstaladorDePowerShell7.InstalarAsync`). Es el MSI de máquina, así que Windows pide permiso de
-administrador. Al terminar, el componente vuelve a preguntar `Disponible()`. Si ya está, la pantalla carga lo que no
-pudo cargar al abrir (`AlInstalarPowerShell7`).
+Los diagnósticos propios de DevTools (`ProcessRunner.RunPowerShell`, el arreglo elevado y la limpieza del entorno de
+Tye) usan Windows PowerShell a propósito: viene con Windows y no corren scripts de AlgoritmoCore.
 
-- **No hace falta reiniciar DevTools.** El PATH del proceso no se entera de la instalación, pero el paso 3 encuentra
-  `pwsh.exe` en `Program Files`.
+**Un solo aviso revisa todo.** `AvisoPowerShell7` (`AlgoritmoDevTools.UI/Componentes/`) va en Migraciones, Perfiles de
+desarrollo, Planes de actualización y Preparar versión. Al abrir la pantalla revisa tres cosas, y si están todas no
+muestra nada:
+
+| Qué revisa | Con qué | Botón |
+|---|---|---|
+| PowerShell 7 instalado | `InstaladorDePowerShell7.Disponible()` | **Instalar PowerShell 7** |
+| Windows Terminal instalado | `TerminalDeWindows.Instalada()` | **Instalar Windows Terminal** |
+| PowerShell 7 es su predeterminado | `TerminalDeWindows.PowerShell7PorDefecto()` | **Usar PowerShell 7 por defecto** |
+
+El botón resuelve todo lo que falte, en ese orden: instalar también deja PowerShell 7 como predeterminado.
+
+Sin PowerShell 7, Planes y Preparar versión quedan bloqueadas (`Ocupado` / `Ocupada`). Al instalarlo, cargan lo que no
+pudieron cargar al abrir (`AlInstalarPowerShell7`). Lo demás avisa, pero no bloquea.
+
+Las dos instalaciones corren `winget install --id <paquete> --exact --source winget` aceptando los acuerdos, sin
+preguntas (`InstaladorDePowerShell7.InstalarConWingetAsync`).
+
+**winget lo instala como MSIX** (visto con la 7.7.1): queda en `WindowsApps`, no en `Program Files`. Puede cambiar de
+una versión a otra, por eso se buscan los dos lugares.
+
+- **No hace falta reiniciar DevTools.** Aunque el PATH del proceso no se entere de la instalación, los pasos 3 y 4
+  encuentran `pwsh.exe`.
 - **No decidir por el código de salida de winget**, sino por `Disponible()`: lo que importa es que DevTools lo
   encuentre.
-- **Sin winget** (`Win32Exception`), la barra manda a instalarlo desde `https://aka.ms/powershell`.
+- **Sin winget** (`Win32Exception`), la barra manda a instalar «Instalador de aplicación» desde Microsoft Store.
 - **Salir de la pantalla no corta la instalación**: cortar winget a mitad de camino es peor que dejarlo terminar.
   Sólo se calla el aviso final.
 
@@ -38,6 +59,28 @@ pudo cargar al abrir (`AlInstalarPowerShell7`).
 `LanzadorDevPs1.Ejecutable(requierePowerShell7: true)` y su pantalla muestra `AvisoPowerShell7`.
 
 Esta sección debe actualizarse si cambia cómo se resuelve PowerShell 7 o si otra pantalla pasa a necesitarlo.
+
+## Windows Terminal
+
+Que PowerShell 7 sea «el predeterminado» quiere decir que sea el perfil predeterminado de Windows Terminal: el que se
+abre al pegar los comandos `./ef.ps1` que arma Migraciones. Lo maneja `TerminalDeWindows`
+(`AlgoritmoDevTools.Integrations.SoftCerealCore/Perfiles/`).
+
+- **Qué cambia:** sólo `defaultProfile` en `settings.json`. **No volver a serializar el archivo:** admite comentarios y
+  se perderían.
+- **Copia:** la configuración anterior queda al lado, en `settings.json.antes-de-devtools`.
+- **Dónde busca:** la versión estable y la Preview (`%LOCALAPPDATA%\Packages\...\LocalState`), y la instalada sin
+  paquete (`%LOCALAPPDATA%\Microsoft\Windows Terminal`).
+- **Instalada pero nunca abierta:** todavía no hay `settings.json`; se crea con el predeterminado solo.
+- **Un perfil propio que abre `pwsh` también vale**, no sólo el que genera Windows Terminal.
+- **Configuración ilegible:** no se avisa, porque no se puede saber. Al apretar el botón, nunca se escribe un resultado
+  que no se reconozca como válido.
+
+`{574e775e-4f2a-5b96-ac1e-a2962a402336}` es el perfil que Windows Terminal genera solo al encontrar PowerShell 7. Puede
+no figurar todavía en `profiles.list`: aparece la próxima vez que se abre la terminal.
+
+**Límite conocido:** si el usuario desactivó ese generador (`disabledProfileSources`), el perfil no existe y la terminal
+abre con otro.
 
 ## Flujo vigente
 

@@ -52,13 +52,13 @@
     {
         <p class="linea-estado estado-advertencia" role="status">@publicacion.Message</p>
     }
-    @if (!_hayPowerShell7)
+    <AvisoPowerShell7 Herramienta="Planes de actualización" Instalado="AlInstalarPowerShell7" />
+    @if (_hayPowerShell7)
     {
-        <AvisoPowerShell7 Herramienta="Planes de actualización" Instalado="AlInstalarPowerShell7" />
-    }
-    else if (_errorEstado is not null || _errorCheckout is not null)
-    {
-        <p class="linea-estado estado-error" role="status">@(_errorEstado ?? _errorCheckout)</p>
+        @if (_errorEstado is not null || _errorCheckout is not null)
+        {
+            <p class="linea-estado estado-error" role="status">@(_errorEstado ?? _errorCheckout)</p>
+        }
     }
     <nav class="salto-pestanas" aria-label="Tareas de la versión">
         <button class="btn @(_seccion == Seccion.Plan ? "seleccionada" : null)" aria-pressed="@(_seccion == Seccion.Plan ? "true" : "false")" @onclick="MostrarRevision">Planear</button>
