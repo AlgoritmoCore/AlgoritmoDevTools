@@ -82,6 +82,55 @@ no figurar todavía en `profiles.list`: aparece la próxima vez que se abre la t
 **Límite conocido:** si el usuario desactivó ese generador (`disabledProfileSources`), el perfil no existe y la terminal
 abre con otro.
 
+## Módulo SqlServer
+
+Los scripts de base de AlgoritmoCore cargan `Utils/DataBase/AlgFunctions.psm1`, que corta si no encuentra el módulo
+SqlServer: «No está disponible el módulo SqlServer, necesario para ejecutar los comandos contra la base de datos». Los
+usan `db 30` y `db 31` (`30_MigrationsAddUpdate.ps1`, `31_MigrationsIncrementalAddUpdate.ps1` y los de `Migrations/`).
+Desde DevTools los corren tres pantallas:
+- **Migraciones** (`CommandsMakerPagina`);
+- **Perfiles de desarrollo**;
+- **Planes de actualización** (`db 30` arma las bases de referencia).
+
+**Cada PowerShell tiene su carpeta de módulos.** `Install-Module -Scope CurrentUser` instala en un lugar distinto
+según cuál lo corre:
+- Windows PowerShell 5.1: `Documentos\WindowsPowerShell\Modules`;
+- PowerShell 7: `Documentos\PowerShell\Modules`.
+
+Por su cuenta, PowerShell 7 no mira la carpeta de 5.1. Y para todo `dev.ps1`, no sólo para Planes,
+`LanzadorDevPs1.Ejecutable()` usa `pwsh.exe` si está en el PATH. Así, a quien tenía SqlServer sólo para 5.1, instalar
+PowerShell 7 le cortaba `db 31` en la etapa `ToolRestore`, antes de tocar la base («La preparación SQL no comenzó»).
+
+**La solución es el botón del aviso**, que instala el módulo también para PowerShell 7.
+
+**Trampa: probar sólo desde Visual Studio esconde el problema.** El 21/12, la misma migración falló con el DevTools del
+Escritorio y anduvo con el de Debug abierto desde Visual Studio, que cargó el módulo de la carpeta de 5.1. La
+explicación más probable es que el de Debug heredó un `PSModulePath` con esa carpeta. Los cambios en esto se prueban
+abriendo DevTools fuera de Visual Studio.
+
+**El aviso.** `AvisoModuloSqlServer` (`AlgoritmoDevTools.UI/Componentes/`) va en las tres pantallas.
+- **Al abrir, pregunta solo** con `ModuloSqlServer.DisponibleAsync`, que prueba `Import-Module SqlServer` en el mismo
+  PowerShell que va a usar la pantalla. Si carga, no muestra nada. **No cambiarlo por `Get-Module -ListAvailable`:** una
+  versión vieja, instalada para 5.1, puede figurar en PowerShell 7 y no cargar.
+- **Si falta**, muestra el aviso con el botón **Instalar el módulo SqlServer** al lado.
+- **El botón** corre `Install-Module -Name SqlServer -Scope CurrentUser -AllowClobber -Force`, en el mismo PowerShell
+  (`ModuloSqlServer.InstalarAsync`). Al terminar, vuelve a preguntar.
+- **Permisos:** `-Scope CurrentUser` no pide permiso de administrador.
+- **Windows PowerShell 5.1** necesita además TLS 1.2 y el proveedor NuGet, que el script instala si falta.
+- **`-NonInteractive`:** cualquier pregunta que no cubra `-Force` falla, en vez de dejar el proceso colgado esperando
+  respuesta.
+- **No bloquea la pantalla:** sin el módulo, el script corta antes de tocar nada.
+- **Planes de actualización** pasa `RequierePowerShell7="true"`, porque corre `dev.ps1` con `Ejecutable(true)`. Las otras
+  dos pantallas usan `Ejecutable()`.
+- **Una vez que el módulo está, no se vuelve a preguntar** mientras DevTools siga abierto. `ModuloSqlServer` recuerda
+  qué ejecutables ya lo tienen.
+
+**No mirar sólo la carpeta de un PowerShell.** Hay que preguntarle al ejecutable que corre `dev.ps1`: es lo único que
+coincide con lo que va a pasar al migrar.
+
+Esta sección debe actualizarse si otra pantalla pasa a correr scripts de base o si cambia el PowerShell que elige
+`LanzadorDevPs1`.
+
 ## Flujo vigente
 
 1. **Cargar versión** consulta la rama, el commit destino, el origen acreditado y el estado de publicación. Recarga el plan y actualiza las fechas de modificación de `plan.json`, `upgrade.sql` e `install.sql`, además de las huellas del SQL. También recupera resultados de ensayos ejecutados por CLI.

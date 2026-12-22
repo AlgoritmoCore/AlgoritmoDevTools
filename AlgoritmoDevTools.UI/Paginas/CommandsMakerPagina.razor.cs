@@ -42,6 +42,7 @@ public partial class CommandsMakerPagina : IDisposable
     /// <summary>Dominios que se van a migrar con "Sólo faltantes", fijados al pedirlo (lo que se confirma es lo que corre).</summary>
     private IReadOnlyList<string> _faltantes = [];
     /// <summary>La salida de dev.ps1 arranca oculta: se despliega con el ojo.</summary>
+    private bool _powerShell7Instalado;
     private bool _mostrandoSalida;
 
     /// <summary>Resultado de la verificación que se corre sola cuando la tarea lanzada desde acá termina bien.</summary>

@@ -39,6 +39,7 @@ public partial class PerfilesPagina : IDisposable
     private AccionConSql _confirmando;
     private string? _perfilAEliminar;
 
+    private bool _powerShell7Instalado;
     private bool _mostrandoEliminar;
     private bool _mostrandoAlta;
     /// <summary>La salida de dev.ps1 arranca oculta: se despliega con el ojo.</summary>

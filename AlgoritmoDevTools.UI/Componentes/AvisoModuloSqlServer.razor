@@ -1,0 +1,22 @@
+@*
+    Aviso de que falta el módulo SqlServer de PowerShell, con el botón para instalarlo al lado. Se revisa solo al abrir
+    la pantalla y no muestra nada si el módulo está. Va en las pantallas que corren los scripts de base de AlgoritmoCore
+    (db 30 / db 31): Migraciones, Perfiles de desarrollo y Planes de actualización.
+
+    Referencia: docs/handoff-devtools-consolidacion-sql.md, «Módulo SqlServer».
+*@
+@using AlgoritmoDevTools.UI.Servicios
+@inject BarraDeEstado Barra
+
+@if (_falta)
+{
+    <div class="fila aviso-modulo-sqlserver" role="status">
+        <span class="estado-advertencia">@Herramienta necesita el módulo SqlServer en @_powershell, y no está instalado.</span>
+        <button type="button" class="btn btn-primario" disabled="@_instalando"
+                title="Corre Install-Module SqlServer -Scope CurrentUser en @_powershell. No pide permiso de administrador."
+                @onclick="Instalar">@if (_instalando)
+                {
+                    <span class="girando" aria-hidden="true"></span>
+                }Instalar el módulo SqlServer</button>
+    </div>
+}

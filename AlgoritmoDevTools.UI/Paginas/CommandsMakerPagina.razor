@@ -9,7 +9,9 @@
 
 <TituloDePagina Texto="Migraciones" Ayuda="Los comandos usan ./ef.ps1 y se pegan en la consola parada en la raíz de AlgoritmoCore. Actualizar y crear la base corren dev.ps1 sobre el perfil activo." />
 
-<AvisoPowerShell7 Herramienta="Migraciones" />
+<AvisoPowerShell7 Herramienta="Migraciones" Instalado="@(() => _powerShell7Instalado = true)" />
+@* Con PowerShell 7 recién instalado cambia el PowerShell que corre dev.ps1: la clave lo hace revisar de nuevo. *@
+<AvisoModuloSqlServer @key="_powerShell7Instalado" Herramienta="Migraciones" />
 
 @* El perfil, el servidor y la base se ven en la barra de estado; acá no se repiten. *@
 

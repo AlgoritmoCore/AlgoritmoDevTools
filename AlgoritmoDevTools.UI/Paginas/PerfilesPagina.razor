@@ -10,7 +10,9 @@
 
 <TituloDePagina Texto="Perfiles de desarrollo" Ayuda="Un perfil dice contra qué servidor y base trabaja AlgoritmoCore. Vive en AlgoritmoCore/Dev/Config y cada acción ejecuta dev.ps1." />
 
-<AvisoPowerShell7 Herramienta="Perfiles de desarrollo" />
+<AvisoPowerShell7 Herramienta="Perfiles de desarrollo" Instalado="@(() => _powerShell7Instalado = true)" />
+@* Con PowerShell 7 recién instalado cambia el PowerShell que corre dev.ps1: la clave lo hace revisar de nuevo. *@
+<AvisoModuloSqlServer @key="_powerShell7Instalado" Herramienta="Perfiles de desarrollo" />
 
 @if (!_perfiles.Disponible)
 {

@@ -55,6 +55,8 @@
     <AvisoPowerShell7 Herramienta="Planes de actualización" Instalado="AlInstalarPowerShell7" />
     @if (_hayPowerShell7)
     {
+        @* Planes corre db 30 (las bases de referencia) con PowerShell 7: el módulo tiene que estar en ése. *@
+        <AvisoModuloSqlServer Herramienta="Planes de actualización" RequierePowerShell7="true" />
         @if (_errorEstado is not null || _errorCheckout is not null)
         {
             <p class="linea-estado estado-error" role="status">@(_errorEstado ?? _errorCheckout)</p>
