@@ -15,6 +15,8 @@ public partial class PrepararVersionPagina
     private string _uiRoot = Path.Combine(RutasDeTrabajo.CarpetaDeRepositorios, "Algoritmo.SoftCerealCore.UI");
     private string _tipo = "patch", _linea = "", _anio = DateTime.Today.Year.ToString(), _componentes = "full";
     private string _base = "", _incidencia = "", _aviso = "";
+    private const string LeyendoRepositorios = "Leyendo los repositorios…";
+
     private string? _tarea, _error, _mensaje;
     private bool _baseConfirmada, _cerrada;
     private ResultadoPreparacion? _estado;
@@ -46,7 +48,7 @@ public partial class PrepararVersionPagina
         return Cargar();
     }
 
-    private Task Cargar() => Ejecutar("Leyendo los repositorios…", async servicio =>
+    private Task Cargar() => Ejecutar(LeyendoRepositorios, async servicio =>
     {
         _estado = null;
         _baseConfirmada = false;

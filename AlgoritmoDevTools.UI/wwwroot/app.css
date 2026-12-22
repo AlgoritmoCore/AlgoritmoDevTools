@@ -1546,6 +1546,14 @@ select.campo { padding: 0 8px; }
   background: var(--fondo-principal);
 }
 .salto-formulario { width: 100%; max-width: 1100px; }
+.planes-de-actualizacion.salto-formulario { margin-top: 14px; }
+/* Un campo al lado de otro más alto no se estira: la etiqueta y el valor quedan arriba, alineados. */
+.salto-formulario .salto-campos > .salto-campo { align-content: start; }
+/* Los dos repositorios a la izquierda y sus botones en una columna, contra el borde derecho. */
+.salto-repositorios { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 16px; }
+.salto-repositorios > :first-child { flex: 1; min-width: 0; }
+.salto-repositorios .salto-campos { margin-top: 0; }
+.salto-repositorios-acciones { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
 .salto-cabecera { justify-content: space-between; gap: 10px 16px; }
 .salto-cabecera > div { min-width: 0; }
 .salto-campos {
@@ -1805,9 +1813,11 @@ select.campo { padding: 0 8px; }
 
 /* Estado de las pruebas: recuadro con el revisar incrustado arriba a la derecha y acciones chicas al lado de cada estado */
 .pruebas-estado { position: relative; align-items: center; border: 1px solid var(--separador); border-radius: 6px; padding: 8px 36px 8px 10px; }
-.pruebas-estado-revisar { position: absolute; top: 4px; right: 4px; height: 24px; width: 24px; }
-.pruebas-estado-revisar svg { width: 14px; height: 14px; }
-.pruebas-estado-revisar.revisando svg { animation: girar .9s linear infinite; }
+.pruebas-estado-revisar { position: absolute; top: 4px; right: 4px; }
+/* El mismo botón de volver a revisar en Pruebas de pantalla y en Preparar versión. */
+.pruebas-estado-revisar, .salto-revisar { height: 24px; width: 24px; }
+.pruebas-estado-revisar svg, .salto-revisar svg { width: 14px; height: 14px; }
+.pruebas-estado-revisar.revisando svg, .salto-revisar.revisando svg { animation: girar .9s linear infinite; }
 .estado-con-acciones { display: inline-flex; align-items: center; gap: 6px; }
 .grupo-iconos.chico .btn-icono { width: 26px; height: 22px; }
 .grupo-iconos.chico .btn-icono svg { width: 12px; height: 12px; }

@@ -9,28 +9,31 @@
 <AvisoPowerShell7 Herramienta="Preparar versión" Instalado="AlInstalarPowerShell7" />
 
 <div class="planes-de-actualizacion salto-formulario">
-    <section class="salto-panel">
-        <header class="salto-cabecera">
-            <h2>Repositorios locales</h2>
-            <button class="btn btn-secundario" disabled="@Ocupada" @onclick="Cargar">Actualizar estado</button>
-        </header>
-        <div class="salto-campos">
-            <div>
-                <h3>Core · @_estado?.CoreBranch <span class="mono" title="@_estado?.CoreCommit">@Corto(_estado?.CoreCommit)</span></h3>
-                <p class="sub salto-ruta">@_core</p>
-            </div>
-            <div>
-                <h3>Frontend · @_estado?.FrontendBranch <span class="mono" title="@_estado?.FrontendCommit">@Corto(_estado?.FrontendCommit)</span></h3>
-                <p class="sub salto-ruta">@_uiRoot</p>
-                <div class="salto-grupo-acciones">
-                    <button class="btn btn-secundario" disabled="@Ocupada" @onclick="ElegirCarpeta">Elegir carpeta del frontend</button>
+    <section class="salto-panel salto-repositorios" aria-label="Repositorios locales">
+        <div>
+            <div class="salto-campos">
+                <div>
+                    <h3>Core · @_estado?.CoreBranch <span class="mono" title="@_estado?.CoreCommit">@Corto(_estado?.CoreCommit)</span></h3>
+                    <p class="sub salto-ruta">@_core</p>
+                </div>
+                <div>
+                    <h3>Frontend · @_estado?.FrontendBranch <span class="mono" title="@_estado?.FrontendCommit">@Corto(_estado?.FrontendCommit)</span></h3>
+                    <p class="sub salto-ruta">@_uiRoot</p>
                 </div>
             </div>
+            @if (!string.IsNullOrWhiteSpace(_estado?.Message))
+            {
+                <p class="linea-estado">@_estado.Message</p>
+            }
         </div>
-        @if (!string.IsNullOrWhiteSpace(_estado?.Message))
-        {
-            <p class="linea-estado">@_estado.Message</p>
-        }
+        <div class="salto-repositorios-acciones">
+            <button type="button" class="btn btn-icono salto-revisar @(_tarea == LeyendoRepositorios ? "revisando" : "")" aria-label="Actualizar estado"
+                    title="Actualizar estado" disabled="@Ocupada" @onclick="Cargar">@((MarkupString)IconosSvg.Reiniciar)</button>
+            <span class="grupo-iconos">
+                <button type="button" class="btn btn-icono" aria-label="Elegir carpeta del frontend" title="Elegir carpeta del frontend"
+                        disabled="@Ocupada" @onclick="ElegirCarpeta">@((MarkupString)IconosSvg.Carpeta)</button>
+            </span>
+        </div>
     </section>
 
     @if (_estado is { } estado && string.IsNullOrWhiteSpace(estado.PreparedVersion))
@@ -40,33 +43,37 @@
             <p class="sub">Confirmá el código en Git antes de preparar. La vista previa permite revisar el alcance sin modificar los repositorios.</p>
             <fieldset disabled="@Ocupada">
                 <div class="salto-campos">
-                    <label class="salto-campo">Tipo de versión
-                        <select class="campo" @bind="_tipo">
+                    <div class="salto-campo">
+                        <label for="version-tipo">Tipo de versión</label>
+                        <select id="version-tipo" class="campo" @bind="_tipo">
                             <option value="patch">Parche</option>
                             <option value="current">Nueva línea Current</option>
                             <option value="lts">Nueva línea LTS</option>
                         </select>
-                    </label>
+                    </div>
                     @if (Parche)
                     {
-                        <label class="salto-campo">Línea
-                            <input class="campo mono" @bind="_linea" @bind:event="oninput" placeholder="2026.31" />
-                        </label>
-                        <label class="salto-campo">Componentes
-                            <select class="campo" @bind="_componentes">
+                        <div class="salto-campo">
+                            <label for="version-linea">Línea</label>
+                            <input id="version-linea" class="campo mono" @bind="_linea" @bind:event="oninput" placeholder="2026.31" />
+                        </div>
+                        <div class="salto-campo">
+                            <label for="version-componentes">Componentes</label>
+                            <select id="version-componentes" class="campo" @bind="_componentes">
                                 <option value="full">Backend y frontend</option>
                                 <option value="backend">Todo el backend</option>
                                 <option value="frontend">Solo frontend</option>
                                 <option value="compose">Solo Compose</option>
                                 <option value="selectivo">Elegir servicios</option>
                             </select>
-                        </label>
+                        </div>
                     }
                     else
                     {
-                        <label class="salto-campo">Año
-                            <input class="campo mono" @bind="_anio" @bind:event="oninput" inputmode="numeric" />
-                        </label>
+                        <div class="salto-campo">
+                            <label for="version-anio">Año</label>
+                            <input id="version-anio" class="campo mono" @bind="_anio" @bind:event="oninput" inputmode="numeric" />
+                        </div>
                     }
                     @if (FaltaBase)
                     {
@@ -78,7 +85,10 @@
                     }
                     else if (!string.IsNullOrEmpty(estado.Baseline))
                     {
-                        <div class="salto-campo">Línea base SQL <strong class="mono">@estado.Baseline</strong></div>
+                        <div class="salto-campo">
+                            <label for="version-base">Línea base SQL</label>
+                            <output id="version-base" class="mono"><strong>@estado.Baseline</strong></output>
+                        </div>
                     }
                 </div>
                 @if (Selectivo)
@@ -86,8 +96,10 @@
                     <div class="salto-campos">
                         @foreach (var nombre in estado.Services.Append("frontend").Distinct(StringComparer.OrdinalIgnoreCase))
                         {
-                            <label @key="nombre"><input type="checkbox" checked="@_seleccion.Contains(nombre)"
-                                @onchange="e => Seleccionar(nombre, e.Value is true)" /> @nombre</label>
+                            <div class="salto-campo" @key="nombre">
+                                <label><input type="checkbox" checked="@_seleccion.Contains(nombre)"
+                                    @onchange="e => Seleccionar(nombre, e.Value is true)" /> @nombre</label>
+                            </div>
                         }
                     </div>
                     @if (_seleccion.Count == 0)
@@ -96,8 +108,14 @@
                     }
                 }
                 <div class="salto-campos">
-                    <label class="salto-campo">Incidencia (opcional)<input class="campo" @bind="_incidencia" @bind:event="oninput" /></label>
-                    <label class="salto-campo">Aviso (opcional)<input class="campo" @bind="_aviso" @bind:event="oninput" /></label>
+                    <div class="salto-campo">
+                        <label for="version-incidencia">Incidencia (opcional)</label>
+                        <input id="version-incidencia" class="campo" @bind="_incidencia" @bind:event="oninput" />
+                    </div>
+                    <div class="salto-campo">
+                        <label for="version-aviso">Aviso (opcional)</label>
+                        <input id="version-aviso" class="campo" @bind="_aviso" @bind:event="oninput" />
+                    </div>
                 </div>
             </fieldset>
             <div class="salto-grupo-acciones">
