@@ -41,17 +41,17 @@ public sealed class MainFormBlazor : Form
 
         Text = "Algoritmo DevTools";
 
-        // El alto sale de lo que necesita el Inicio, que es la pantalla mas alta: con el aviso de
-        // version arriba pide 553, y la ventana suma la barra de titulo, asi que con 640 entra sin
-        // scroll y sobra margen. Mas no conviene: el area util de una pantalla de 1366x768 son 728
-        // y la ventana ya mide 679.
+        // El alto sale de Planes de actualizacion, que en Planear pide 650 con la version cargada: con 700 entra
+        // sin scroll y sobra para un aviso. Va por la escala de Windows porque la ventana se mide en pixeles y la
+        // pantalla en puntos: al 125 %, 640 pixeles eran 512 puntos. El tope es el area util de la pantalla.
         //
         // Lo que no entre con este alto se resuelve adentro de la pantalla y no agrandando la
         // ventana: el bloque largo de cada una —la salida, la lista de casillas, el listado del
         // Disk Cleaner— se achica contra el lugar que queda y scrollea solo. Quien hace eso es la
         // regla ".contenido > .salida, ..." de AlgoritmoDevTools.UI/wwwroot/app.css, que explica
         // por que el tope no puede estar en vh.
-        ClientSize = new Size(1460, 640);
+        ClientSize = new Size(1460, LogicalToDeviceUnits(700));
+        Height = Math.Min(Height, Screen.FromPoint(Cursor.Position).WorkingArea.Height);
         MinimumSize = new Size(1180, 600);
         StartPosition = FormStartPosition.CenterScreen;
 
