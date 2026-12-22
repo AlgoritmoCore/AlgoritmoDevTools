@@ -26,7 +26,8 @@ public static class CatalogoDeHerramientas
 {
     /// <summary>
     /// Las herramientas en el orden en que se ven. Perfiles va primero: es lo que se elige antes de migrar o
-    /// levantar el entorno; Migraciones trabaja sobre el perfil que esté en uso.
+    /// levantar el entorno; Migraciones trabaja sobre el perfil que esté en uso. Preparar versión y Planes de
+    /// actualización van al final: son para entregar una versión, no para el trabajo diario.
     /// </summary>
     public static IReadOnlyList<HerramientaUI> Todas { get; } = new[]
     {
@@ -43,20 +44,6 @@ public static class CatalogoDeHerramientas
             "Genera los comandos de migración del dominio elegido y actualiza la base del perfil con dev.ps1.",
             IconosSvg.Comandos,
             typeof(Paginas.CommandsMakerPagina)),
-
-        new HerramientaUI(
-            "PrepararVersion",
-            "Preparar versión",
-            "Calcula y confirma la versión en los repositorios locales y verifica la entrega antes de enviarla a Building.",
-            IconosSvg.PrepararVersion,
-            typeof(Paginas.PrepararVersionPagina)),
-
-        new HerramientaUI(
-            "PlanesDeActualizacion",
-            "Planes de actualización",
-            "Prepara y sella referencias y ensaya planes SQL de AlgoritmoCore.",
-            IconosSvg.ActualizarBase,
-            typeof(Paginas.PlanesDeActualizacionPagina)),
 
         // Model Drift Checker: oculto del panel, igual que su tarjeta en el inicio. La página
         // (Paginas.ModelDriftCheckerPagina) y su ícono siguen en el proyecto; para volver a
@@ -88,7 +75,21 @@ public static class CatalogoDeHerramientas
             "Pruebas de pantalla",
             "Graba, corre y muestra en vivo las pruebas de pantalla de SoftCereal, sobre el Edge instalado y sin ventana.",
             IconosSvg.Robot,
-            typeof(Paginas.PruebasUIPagina))
+            typeof(Paginas.PruebasUIPagina)),
+
+        new HerramientaUI(
+            "PrepararVersion",
+            "Preparar versión",
+            "Calcula y confirma la versión en los repositorios locales y verifica la entrega antes de enviarla a Building.",
+            IconosSvg.PrepararVersion,
+            typeof(Paginas.PrepararVersionPagina)),
+
+        new HerramientaUI(
+            "PlanesDeActualizacion",
+            "Planes de actualización",
+            "Prepara y sella referencias y ensaya planes SQL de AlgoritmoCore.",
+            IconosSvg.ActualizarBase,
+            typeof(Paginas.PlanesDeActualizacionPagina))
     };
 }
 
