@@ -59,6 +59,28 @@ public sealed class MotorContraEdgeTest(EdgeSinVentana edge) : IClassFixture<Edg
     }
 
     [Fact]
+    public async Task ConCapaDeCompatibilidadArrancaIgualPorPipe()
+    {
+        Assert.True(edge.Navegador is not null, edge.Motivo);
+        const string variable = "__COMPAT_LAYER";
+        var anterior = Environment.GetEnvironmentVariable(variable);
+        var avisos = new List<string>();
+        var perfil = Path.Combine(Path.GetTempPath(), "pruebasui-test", Guid.NewGuid().ToString("N"));
+        Environment.SetEnvironmentVariable(variable, "DetectorsAppHealth");
+        try
+        {
+            await using var navegador = await LanzadorDeNavegador.LanzarAsync(edge.Navegador!.Opciones with { Perfil = perfil }, avisos.Add);
+            Assert.Equal("pipe", navegador.Canal.Transporte);
+            Assert.True(navegador.Vivo);
+            Assert.Empty(avisos);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, anterior);
+        }
+    }
+
+    [Fact]
     public async Task NoSaleAInternet()
     {
         var actuador = await AbrirAsync();

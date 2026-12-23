@@ -76,6 +76,12 @@ public static class LanzadorDeNavegador
     /// </summary>
     internal const string SoloLocalhost = "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost";
 
+    /// <summary>
+    /// Sin esto, si DevTools corre con una capa de compatibilidad de Windows (<c>__COMPAT_LAYER</c>, que el browser hereda),
+    /// Edge termina con código 0 y se relanza en otro proceso: se pierden el pipe y el proceso, y el perfil queda tomado.
+    /// </summary>
+    internal const string SinRelanzarse = "--edge-skip-compat-layer-relaunch";
+
     private const string ArchivoDelProceso = "devtools-pid.txt";
 
     public static async Task<NavegadorDePruebas> LanzarAsync(OpcionesDeNavegador opciones, Action<string>? avisar = null, CancellationToken cancelacion = default)
@@ -138,6 +144,7 @@ public static class LanzadorDeNavegador
         yield return "--disable-sync";
         yield return "--no-proxy-server";
         yield return SoloLocalhost;
+        yield return SinRelanzarse;
         yield return $"--window-size={opciones.Ancho},{opciones.Alto}";
         yield return opciones.UrlDeAplicacion is null ? "about:blank" : $"--app={opciones.UrlDeAplicacion}";
     }

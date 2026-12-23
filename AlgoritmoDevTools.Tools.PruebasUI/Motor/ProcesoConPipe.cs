@@ -120,11 +120,14 @@ internal static class ProcesoConPipe
             try
             {
                 TrabajoDelNavegador.Asignar(info.hProcess);
+                // Con el handle tomado antes de que corra, ExitCode se puede leer aunque el browser termine enseguida.
+                var proceso = Process.GetProcessById(info.dwProcessId);
+                _ = proceso.SafeHandle;
                 if (ResumeThread(info.hThread) == unchecked((uint)-1))
                 {
                     throw new Win32Exception(Marshal.GetLastWin32Error());
                 }
-                return Process.GetProcessById(info.dwProcessId);
+                return proceso;
             }
             finally
             {

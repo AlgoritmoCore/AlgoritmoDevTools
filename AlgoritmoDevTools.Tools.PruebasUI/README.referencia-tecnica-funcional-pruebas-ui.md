@@ -483,6 +483,12 @@ bloquea el usuario después de varios intentos. Sin credenciales, la tanda abre 
   DevTools muere, Windows cierra su browser de pruebas. El front no entra en el job.
 - **Edge con ventana muestra "Estás usando una marca de línea de comandos no admitida"** por `--host-resolver-rules`:
   la ventana de login y grabación lleva `--test-type`, la marca de las ventanas de automatización.
+- **Edge se relanza si hereda una capa de compatibilidad** (`__COMPAT_LAYER`, que Windows le puede poner a DevTools): el
+  proceso original termina con código 0 y sigue otro, sin el pipe y con el perfil tomado. Se evita con
+  `--edge-skip-compat-layer-relaunch` (`LanzadorDeNavegador.SinRelanzarse`; prueba
+  `ConCapaDeCompatibilidadArrancaIgualPorPipe`). Se veía en Instalación como «No arrancó: Process was not started by this
+  object…»: ese texto era `ExitCode` sobre un `Process.GetProcessById` sin handle, y tapaba la falla real. Por eso
+  `ProcesoConPipe` toma el `SafeHandle` antes de dejar correr al browser.
 - **`ProtectedData` viene con .NET 10 para Windows**: referenciar el paquete da NU1510.
 - **`Storage.setCookies` rechaza campos que `getCookies` informa** (`size`, `session`): `NavegadorDePruebas.Limpiar`.
 - Los iconos del panel lateral llevan `class="ico-bi"` (silueta rellena de Bootstrap Icons): el ícono es `IconosSvg.Robot`.
